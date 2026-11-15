@@ -12,7 +12,8 @@ import '../../../data/comfy_destinations.dart';
 import '../../../state/saved_destinations_provider.dart';
 import '../../../state/theme_provider.dart';
 
-class HomeScreen extends ConsumerWidget { // Phase 1 · Foundation and UI (20 Sep – 4 Oct 2026): project setup, theme, routes, widgets, mock-data screens.
+class HomeScreen extends ConsumerWidget {
+  // Phase 1 · Foundation and UI (20 Sep – 4 Oct 2026): project setup, theme, routes, widgets, mock-data screens.
   const HomeScreen({super.key});
 
   static const _categoryIcons = <String, IconData>{
@@ -25,31 +26,15 @@ class HomeScreen extends ConsumerWidget { // Phase 1 · Foundation and UI (20 Se
 
   /// Direct links to every bookable section of the app.
   static const _services = <({String label, IconData icon, String route})>[
-    (
-      label: 'Hotels',
-      icon: Icons.hotel_rounded,
-      route: '/hotels',
-    ),
+    (label: 'Hotels', icon: Icons.hotel_rounded, route: '/hotels'),
     (
       label: 'Transport',
       icon: Icons.directions_bus_rounded,
       route: '/transports',
     ),
-    (
-      label: 'Guides',
-      icon: Icons.record_voice_over_rounded,
-      route: '/guides',
-    ),
-    (
-      label: 'Packages',
-      icon: Icons.luggage_rounded,
-      route: '/packages',
-    ),
-    (
-      label: 'Spots',
-      icon: Icons.camera_alt_outlined,
-      route: '/spots',
-    ),
+    (label: 'Guides', icon: Icons.record_voice_over_rounded, route: '/guides'),
+    (label: 'Packages', icon: Icons.luggage_rounded, route: '/packages'),
+    (label: 'Spots', icon: Icons.camera_alt_outlined, route: '/spots'),
   ];
 
   @override
@@ -268,41 +253,178 @@ class HomeScreen extends ConsumerWidget { // Phase 1 · Foundation and UI (20 Se
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 24, 20, 8),
-                child: Text(
-                  'Popular Destinations',
-                  style: CgType.t16.copyWith(fontSize: 18, color: c.text),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Popular Destinations',
+                        style: CgType.t16.copyWith(fontSize: 18, color: c.text),
+                      ),
+                    ),
+                    CgPressable(
+                      onTap: () => context.go('/destinations'),
+                      child: SizedBox(
+                        height: 40,
+                        child: Center(
+                          child: Text(
+                            'View all ${items.length}',
+                            style: CgType.b14.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: c.primary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Column(
-                  children: [
-                    for (var i = 0; i < items.length; i++)
-                        Padding(
-                          padding: EdgeInsets.only(
-                            bottom: i == items.length - 1 ? 0 : 16,
-                          ),
-                          child: AnimationConfiguration.staggeredList(
-                            position: i,
-                            duration: const Duration(milliseconds: 400),
-                            child: SlideAnimation(
-                              verticalOffset: .04,
-                              curve: Curves.easeOutCubic,
-                              child: FadeInAnimation(
-                                curve: Curves.easeOutCubic,
-                                child: CgTripCard(
-                                  key: ValueKey(items[i].id),
-                                  item: items[i],
-                                  onOpen: () =>
-                                      context.push('/trip/${items[i].id}'),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                  ],
+                child: _DestinationMosaic(
+                  items: items,
+                  onOpen: (item) => context.push('/trip/${item.id}'),
                 ),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Gallery-style mosaic from the reference: one 2×2 lead tile with square
+/// tiles filling the rest of the three-column grid.
+class _DestinationMosaic extends StatelessWidget {
+  const _DestinationMosaic({required this.items, required this.onOpen});
+
+  final List<ComfyDestination> items;
+  final ValueChanged<ComfyDestination> onOpen;
+
+  static const double _gap = 8;
+  static const double _radius = 18;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = CgColors.of(context);
+    if (items.isEmpty) {
+      return Text(
+        'No places here yet. Try another filter.',
+        style: CgType.b14.copyWith(color: c.text2),
+      );
+    }
+
+    final shown = items.take(6).toList();
+    final extra = items.length - shown.length;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cell = (constraints.maxWidth - _gap * 2) / 3;
+        final big = cell * 2 + _gap;
+        final rows = shown.length <= 3 ? 2 : 3;
+
+        return AnimationLimiter(
+          child: SizedBox(
+            height: rows * cell + (rows - 1) * _gap,
+            child: Stack(
+              children: [
+                for (var i = 0; i < shown.length; i++)
+                  Positioned(
+                    left: _leftFor(i, cell),
+                    top: _topFor(i, cell),
+                    width: _widthFor(i, shown.length, cell, big),
+                    height: _heightFor(i, shown.length, cell, big),
+                    child: AnimationConfiguration.staggeredList(
+                      position: i,
+                      duration: const Duration(milliseconds: 400),
+                      child: SlideAnimation(
+                        verticalOffset: .04,
+                        curve: Curves.easeOutCubic,
+                        child: FadeInAnimation(
+                          curve: Curves.easeOutCubic,
+                          child: _MosaicTile(
+                            item: shown[i],
+                            overlayCount: i == shown.length - 1 ? extra : 0,
+                            onTap: () => onOpen(shown[i]),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  static double _leftFor(int index, double cell) {
+    if (index == 0) return 0;
+    if (index <= 2) return (cell + _gap) * 2;
+    if (index == 4) return cell + _gap;
+    if (index == 5) return (cell + _gap) * 2;
+    return 0;
+  }
+
+  static double _topFor(int index, double cell) {
+    if (index <= 1) return 0;
+    if (index == 2) return cell + _gap;
+    return (cell + _gap) * 2;
+  }
+
+  static double _widthFor(int index, int count, double cell, double big) {
+    if (index == 0) return count == 1 ? cell * 3 + _gap * 2 : big;
+    if (index == 3 && count == 4) return cell * 3 + _gap * 2;
+    if (index == 4 && count == 5) return cell * 2 + _gap;
+    return cell;
+  }
+
+  static double _heightFor(int index, int count, double cell, double big) {
+    if (index == 0) return big;
+    if (index == 1 && count == 2) return big;
+    return cell;
+  }
+}
+
+class _MosaicTile extends StatelessWidget {
+  const _MosaicTile({
+    required this.item,
+    required this.onTap,
+    this.overlayCount = 0,
+  });
+
+  final ComfyDestination item;
+  final VoidCallback onTap;
+  final int overlayCount;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: '${item.name}, ${item.region}',
+      child: CgPressable(
+        onTap: onTap,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(_DestinationMosaic._radius),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              CgImage(path: item.cover, cacheWidth: 600),
+              if (overlayCount > 0)
+                ColoredBox(
+                  color: const Color(0x8C081E14),
+                  child: Center(
+                    child: Text(
+                      '+$overlayCount',
+                      style: CgType.t20.copyWith(
+                        fontSize: 18,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
