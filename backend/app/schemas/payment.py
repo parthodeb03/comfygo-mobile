@@ -4,6 +4,8 @@ from datetime import datetime
 from ..models.payment import PaymentMethod, PaymentStatus
 
 class PaymentBase(BaseModel):
+    # Create payloads always carry a booking; responses may have none
+    # (package-subscription payments).
     booking_id: int
     amount: float
     method: PaymentMethod
@@ -29,6 +31,7 @@ class PaymentCreate(PaymentBase):
         return self
 
 class PaymentResponse(PaymentBase):
+    booking_id: Optional[int] = None
     id: int
     user_id: int
     status: PaymentStatus

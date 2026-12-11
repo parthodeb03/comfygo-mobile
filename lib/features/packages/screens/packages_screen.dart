@@ -52,150 +52,15 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
 
   /// Collect card details for a paid plan. Returns null when cancelled.
   Future<Map<String, String>?> _promptForCard(double price) async {
-    final numberController = TextEditingController();
-    final expiryController = TextEditingController();
-    final cvvController = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-
-    try {
-      final result = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) {
-          final c = CgColors.of(dialogContext);
-          return AlertDialog(
-            backgroundColor: c.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(CgRadii.card),
-            ),
-            title: Text(
-              'Payment details',
-              style: CgType.t20.copyWith(color: c.text),
-            ),
-            content: Form(
-              key: formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '৳${price.toStringAsFixed(2)} / month',
-                    style: CgType.b14.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: c.primary,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    key: const Key('sub-card-number'),
-                    controller: numberController,
-                    keyboardType: TextInputType.number,
-                    style: CgType.b14.copyWith(color: c.text),
-                    decoration: InputDecoration(
-                      hintText: '4242 4242 4242 4242 (sandbox)',
-                      hintStyle: CgType.b14.copyWith(color: c.text2),
-                      prefixIcon: Icon(
-                        Icons.credit_card_rounded,
-                        size: 20,
-                        color: c.text2,
-                      ),
-                      isDense: true,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(CgRadii.input),
-                      ),
-                    ),
-                    validator: (v) {
-                      final digits = (v ?? '').replaceAll(' ', '');
-                      if (digits != '4242424242424242') {
-                        return 'Sandbox card: 4242 4242 4242 4242';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          key: const Key('sub-card-expiry'),
-                          controller: expiryController,
-                          keyboardType: TextInputType.datetime,
-                          style: CgType.b14.copyWith(color: c.text),
-                          decoration: InputDecoration(
-                            hintText: 'MM/YY',
-                            hintStyle: CgType.b14.copyWith(color: c.text2),
-                            isDense: true,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(
-                                CgRadii.input,
-                              ),
-                            ),
-                          ),
-                          validator: (v) {
-                            final ok = RegExp(r'^(0[1-9]|1[0-2])\/\d{2}$')
-                                .hasMatch((v ?? '').trim());
-                            return ok ? null : 'MM/YY';
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextFormField(
-                          key: const Key('sub-card-cvv'),
-                          controller: cvvController,
-                          obscureText: true,
-                          keyboardType: TextInputType.number,
-                          style: CgType.b14.copyWith(color: c.text),
-                          decoration: InputDecoration(
-                            hintText: 'CVV',
-                            hintStyle: CgType.b14.copyWith(color: c.text2),
-                            isDense: true,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(
-                                CgRadii.input,
-                              ),
-                            ),
-                          ),
-                          validator: (v) =>
-                              RegExp(r'^\d{3,4}$').hasMatch((v ?? '').trim())
-                              ? null
-                              : 'CVV',
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                style: TextButton.styleFrom(foregroundColor: c.text2),
-                child: const Text('Cancel'),
-              ),
-              TextButton(
-                onPressed: () {
-                  if (formKey.currentState!.validate()) {
-                    Navigator.of(dialogContext).pop(true);
-                  }
-                },
-                style: TextButton.styleFrom(foregroundColor: c.primary),
-                child: const Text('Pay'),
-              ),
-            ],
-          );
-        },
-      );
-      if (result != true) return null;
-      return {
-        'card_number': numberController.text.replaceAll(' ', '').trim(),
-        'expiry_date': expiryController.text.trim(),
-        'cvv': cvvController.text.trim(),
-      };
-    } finally {
-      numberController.dispose();
-      expiryController.dispose();
-      cvvController.dispose();
-    }
+    // The dialog is a StatefulWidget that owns its controllers and
+    // disposes them in State.dispose(). Disposing them here, as soon as
+    // showDialog's future completes, raced the exit animation: the
+    // popping route still rebuilt its TextFormFields with disposed
+    // controllers ("used after being disposed" + dependent assertions).
+    return showDialog<Map<String, String>>(
+      context: context,
+      builder: (_) => _CardPaymentDialog(price: price),
+    );
   }
 
   Future<void> _handleSubscribe(List<Package> packages) async {
@@ -327,11 +192,17 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
     if (_currentPackage != null && _selectedTier == PackageTier.basic) {
       return 'Cancel Current Plan';
     }
-    if (_currentPackage != null) return 'Upgrade to ${_selectedTier.name}';
+    if (_currentPackage != null) return 'Upgrade to ${_tierLabel(_selectedTier)}';
     return _selectedTier == PackageTier.basic
         ? 'Subscribe to Basic'
-        : 'Subscribe to ${_selectedTier.name}';
+        : 'Subscribe to ${_tierLabel(_selectedTier)}';
   }
+
+  /// Capitalized display name for a tier (button labels/toasts).
+  /// The enum [PackageTier.name] itself stays lowercase: it is used
+  /// for widget keys (`package-<tier>`) and the API `tier` field.
+  static String _tierLabel(PackageTier tier) =>
+      '${tier.name[0].toUpperCase()}${tier.name.substring(1)}';
 
   bool get _buttonEnabled {
     if (_currentPackage != null &&
@@ -616,5 +487,220 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
       'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
     ];
     return '${months[d.month - 1]} ${d.day}, ${d.year}';
+  }
+}
+
+/// Payment dialog for paid plans. Owns its [TextEditingController]s and
+/// disposes them in [State.dispose], after the route's exit animation has
+/// finished unmounting the fields, so no field ever rebuilds with a
+/// disposed controller.
+class _CardPaymentDialog extends StatefulWidget {
+  const _CardPaymentDialog({required this.price});
+
+  final double price;
+
+  @override
+  State<_CardPaymentDialog> createState() => _CardPaymentDialogState();
+}
+
+class _CardPaymentDialogState extends State<_CardPaymentDialog> {
+  final _numberController = TextEditingController();
+  final _expiryController = TextEditingController();
+  final _cvvController = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+
+  @override
+  void dispose() {
+    _numberController.dispose();
+    _expiryController.dispose();
+    _cvvController.dispose();
+    super.dispose();
+  }
+
+  void _fillSandboxCard() {
+    _numberController.text = '4242 4242 4242 4242';
+    _expiryController.text = '12/28';
+    _cvvController.text = '123';
+  }
+
+  void _pay() {
+    if (!_formKey.currentState!.validate()) return;
+    Navigator.of(context).pop({
+      'card_number': _numberController.text.replaceAll(' ', '').trim(),
+      'expiry_date': _expiryController.text.trim(),
+      'cvv': _cvvController.text.trim(),
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = CgColors.of(context);
+    final actions = [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        style: TextButton.styleFrom(foregroundColor: c.text2),
+        child: const Text('Cancel'),
+      ),
+      TextButton(
+        onPressed: _pay,
+        style: TextButton.styleFrom(foregroundColor: c.primary),
+        child: const Text('Pay'),
+      ),
+    ];
+    // AlertDialog pins its title and actions outside the scrollable
+    // content, so on a short screen (landscape, or portrait with the
+    // keyboard open) title + actions alone overflow the available
+    // height. A plain Dialog whose entire body scrolls as one column
+    // sizes to its content when it fits and scrolls when it does not.
+    return Dialog(
+      backgroundColor: c.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(CgRadii.card),
+      ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          // Cap at the full screen height: capping at the above-keyboard
+          // area made landscape+keyboard dialogs ~74px tall, hiding the
+          // title and forcing a scroll just to begin. Full-height cap +
+          // scroll = sizes to content when it fits, scrolls otherwise.
+          maxHeight: MediaQuery.sizeOf(context).height,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Payment details',
+                style: CgType.t20.copyWith(color: c.text),
+              ),
+              const SizedBox(height: 20),
+              Form(
+                key: _formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(                      '৳${widget.price.toStringAsFixed(2)} / month',
+                      style: CgType.b14.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: c.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Sandbox only — no real card is charged. Use card '
+                      '4242 4242 4242 4242, any MM/YY expiry and any '
+                      '3–4 digit CVV.',
+                      style: CgType.l12.copyWith(color: c.text2),
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        key: const Key('sub-fill-sandbox-card'),
+                        onPressed: _fillSandboxCard,
+                        style: TextButton.styleFrom(
+                          foregroundColor: c.primary,
+                          padding: EdgeInsets.zero,
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text('Fill sandbox card'),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    TextFormField(
+                      key: const Key('sub-card-number'),
+                      controller: _numberController,
+                      keyboardType: TextInputType.number,
+                      style: CgType.b14.copyWith(color: c.text),
+                      decoration: InputDecoration(
+                        hintText: '4242 4242 4242 4242 (sandbox)',
+                        hintStyle: CgType.b14.copyWith(color: c.text2),
+                        prefixIcon: Icon(
+                          Icons.credit_card_rounded,
+                          size: 20,
+                          color: c.text2,
+                        ),
+                        isDense: true,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(CgRadii.input),
+                        ),
+                      ),
+                      validator: (v) {
+                        final digits = (v ?? '').replaceAll(' ', '');
+                        if (digits != '4242424242424242') {
+                          return 'Sandbox card: 4242 4242 4242 4242';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            key: const Key('sub-card-expiry'),
+                            controller: _expiryController,
+                            keyboardType: TextInputType.datetime,
+                            style: CgType.b14.copyWith(color: c.text),
+                            decoration: InputDecoration(
+                              hintText: 'MM/YY',
+                              hintStyle: CgType.b14.copyWith(color: c.text2),
+                              isDense: true,
+                              border: OutlineInputBorder(
+                                borderRadius:
+                                    BorderRadius.circular(CgRadii.input),
+                              ),
+                            ),
+                            validator: (v) {
+                              final ok = RegExp(r'^(0[1-9]|1[0-2])\/\d{2}$')
+                                  .hasMatch((v ?? '').trim());
+                              return ok ? null : 'MM/YY';
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextFormField(
+                            key: const Key('sub-card-cvv'),
+                            controller: _cvvController,
+                            obscureText: true,
+                            keyboardType: TextInputType.number,
+                            style: CgType.b14.copyWith(color: c.text),
+                            decoration: InputDecoration(
+                              hintText: 'CVV',
+                              hintStyle: CgType.b14.copyWith(color: c.text2),
+                              isDense: true,
+                              border: OutlineInputBorder(
+                                borderRadius:
+                                    BorderRadius.circular(CgRadii.input),
+                              ),
+                            ),
+                            validator: (v) =>
+                                RegExp(r'^\d{3,4}$').hasMatch((v ?? '').trim())
+                                    ? null
+                                    : 'CVV',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                // Wrap so Cancel/Pay stack instead of overflowing on
+                // very narrow widths / large text scale.
+                child: Wrap(spacing: 8, children: actions),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

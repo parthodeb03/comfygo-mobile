@@ -4,7 +4,8 @@ enum PaymentStatus { pending, completed, failed, refunded, voided }
 
 class Payment {
   final int id;
-  final int bookingId;
+  /// Null for package-subscription payments (no booking involved).
+  final int? bookingId;
   final int userId;
   final double amount;
   final PaymentMethod method;

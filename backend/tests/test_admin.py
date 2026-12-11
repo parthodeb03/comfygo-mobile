@@ -39,6 +39,24 @@ def test_admin_writes_require_admin(client, tourist_headers):
         ).status_code
         == 403
     )
+    assert (
+        client.put(
+            "/api/v1/admin/payments/1/approve", headers=tourist_headers
+        ).status_code
+        == 403
+    )
+    assert (
+        client.put(
+            "/api/v1/admin/payments/1/reject", headers=tourist_headers, json={}
+        ).status_code
+        == 403
+    )
+    assert (
+        client.put(
+            "/api/v1/admin/payments/1/refund", headers=tourist_headers, json={}
+        ).status_code
+        == 403
+    )
 
 
 def test_stats_shape(client, admin_headers):
@@ -201,3 +219,132 @@ def test_void_404(client, admin_headers):
         "/api/v1/admin/payments/999999/void", headers=admin_headers, json={}
     )
     assert resp.status_code == 404
+
+
+# ── Payment approval flow (approve / reject / refund) ─────────────────────
+
+def _seed_payment(db, method, status, suffix="X", booking_id=1):
+    payment = Payment(
+        booking_id=booking_id,
+        user_id=1,
+        amount=100.0,
+        method=method,
+        status=status,
+        transaction_id=f"TEST-{suffix}",
+    )
+    db.add(payment)
+    db.commit()
+    db.refresh(payment)
+    return payment
+
+
+def test_admin_approve_cash_payment_confirms_booking(client, admin_headers, tourist_headers, db):
+    # Seeded booking 1 is pending; a pending cash payment awaits approval.
+    payment = _seed_payment(db, PaymentMethod.cash, PaymentStatus.pending, "APPROVE")
+    try:
+        resp = client.put(
+            f"/api/v1/admin/payments/{payment.id}/approve", headers=admin_headers
+        )
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["status"] == "completed"
+
+        fetched = client.get(
+            f"/api/v1/bookings/{payment.booking_id}", headers=tourist_headers
+        ).json()
+        assert fetched["status"] == "confirmed"
+    finally:
+        db.rollback()
+
+
+def test_admin_reject_pending_payment_stores_reason(client, admin_headers, db):
+    payment = _seed_payment(db, PaymentMethod.bkash, PaymentStatus.pending, "REJECT")
+    try:
+        resp = client.put(
+            f"/api/v1/admin/payments/{payment.id}/reject",
+            headers=admin_headers,
+            json={"reason": "wrong wallet reference"},
+        )
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        assert body["status"] == "failed"
+        assert body["notes"] == "wrong wallet reference"
+    finally:
+        db.rollback()
+
+
+def test_admin_refund_completed_payment(client, admin_headers, db):
+    payment = _seed_payment(db, PaymentMethod.card, PaymentStatus.completed, "REFUND")
+    try:
+        resp = client.put(
+            f"/api/v1/admin/payments/{payment.id}/refund",
+            headers=admin_headers,
+            json={"reason": "customer request"},
+        )
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        assert body["status"] == "refunded"
+        assert body["notes"] == "customer request"
+    finally:
+        db.rollback()
+
+
+def test_admin_payment_invalid_transitions_return_409(client, admin_headers, db):
+    pending = _seed_payment(db, PaymentMethod.cash, PaymentStatus.pending, "INV1")
+    completed = _seed_payment(db, PaymentMethod.card, PaymentStatus.completed, "INV2")
+    try:
+        # Refund requires completed.
+        assert (
+            client.put(
+                f"/api/v1/admin/payments/{pending.id}/refund",
+                headers=admin_headers,
+                json={},
+            ).status_code
+            == 409
+        )
+        # Approve requires pending.
+        assert (
+            client.put(
+                f"/api/v1/admin/payments/{completed.id}/approve",
+                headers=admin_headers,
+            ).status_code
+            == 409
+        )
+        # Reject requires pending.
+        assert (
+            client.put(
+                f"/api/v1/admin/payments/{completed.id}/reject",
+                headers=admin_headers,
+                json={},
+            ).status_code
+            == 409
+        )
+        # Void is not allowed on completed payments (refund instead).
+        assert (
+            client.put(
+                f"/api/v1/admin/payments/{completed.id}/void",
+                headers=admin_headers,
+                json={},
+            ).status_code
+            == 409
+        )
+    finally:
+        db.rollback()
+
+
+def test_admin_payment_approval_404s(client, admin_headers):
+    assert (
+        client.put("/api/v1/admin/payments/999999/approve", headers=admin_headers).status_code
+        == 404
+    )
+    assert (
+        client.put(
+            "/api/v1/admin/payments/999999/reject", headers=admin_headers, json={}
+        ).status_code
+        == 404
+    )
+    assert (
+        client.put(
+            "/api/v1/admin/payments/999999/refund", headers=admin_headers, json={}
+        ).status_code
+        == 404
+    )

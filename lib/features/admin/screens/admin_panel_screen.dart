@@ -36,6 +36,9 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen>
   bool _loading = true;
   bool _acting = false;
 
+  String? _paymentStatusFilter;
+  String? _paymentMethodFilter;
+
   @override
   void initState() {
     super.initState();
@@ -59,7 +62,11 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen>
       admin.getStats(),
       admin.getUsers(limit: 100),
       admin.getAllBookings(limit: 100),
-      admin.getAllPayments(limit: 100),
+      admin.getAllPayments(
+        status: _paymentStatusFilter,
+        method: _paymentMethodFilter,
+        limit: 100,
+      ),
       admin.getAllListings(limit: 100),
       admin.getUserPackages(limit: 100),
     ]);
@@ -105,27 +112,135 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen>
     if (ok) await _loadAll();
   }
 
-  Future<void> _voidPayment(Payment payment) async {
+  Future<void> _loadPayments() async {
+    final payments = await ref.read(adminServiceProvider).getAllPayments(
+      status: _paymentStatusFilter,
+      method: _paymentMethodFilter,
+      limit: 100,
+    );
+    if (!mounted) return;
+    setState(() => _payments = payments);
+  }
+
+  Future<void> _setPaymentFilters({String? status, String? method}) async {
+    setState(() {
+      _paymentStatusFilter = status;
+      _paymentMethodFilter = method;
+    });
+    await _loadPayments();
+  }
+
+  Future<void> _approvePayment(Payment payment) async {
     if (_acting) return;
     final confirmed = await _confirm(
-      title: 'Void payment?',
+      title: 'Approve payment?',
       message:
-          'Payment #${payment.id} of ৳${payment.amount.toStringAsFixed(0)} '
-          'will be voided and retained in the audit history.',
-      actionLabel: 'Void',
+          'Payment #${payment.id} of ৳${_fmtRevenue(payment.amount)} '
+          '(${_paymentMethodLabel(payment.method)}) will be marked completed '
+          'and its booking confirmed.',
+      actionLabel: 'Approve',
     );
     if (confirmed != true || !mounted) return;
 
     setState(() => _acting = true);
     final result = await ref
         .read(adminServiceProvider)
-        .voidPayment(payment.id, reason: 'Voided by admin');
+        .approvePayment(payment.id);
+    if (!mounted) return;
+    setState(() => _acting = false);
+    _showSnack(
+      result != null ? 'Payment approved' : 'Could not approve the payment',
+    );
+    if (result != null) await _loadAll();
+  }
+
+  Future<void> _rejectPayment(Payment payment) async {
+    if (_acting) return;
+    final reason = await _promptReason(
+      title: 'Reject payment?',
+      message:
+          'Payment #${payment.id} of ৳${_fmtRevenue(payment.amount)} will be '
+          'marked failed. The reason is kept in the payment notes.',
+      actionLabel: 'Reject',
+      hint: 'e.g. Wrong wallet reference',
+    );
+    if (reason == null || !mounted) return;
+
+    setState(() => _acting = true);
+    final result = await ref
+        .read(adminServiceProvider)
+        .rejectPayment(payment.id, reason: reason.isEmpty ? null : reason);
+    if (!mounted) return;
+    setState(() => _acting = false);
+    _showSnack(
+      result != null ? 'Payment rejected' : 'Could not reject the payment',
+    );
+    if (result != null) await _loadAll();
+  }
+
+  Future<void> _refundPayment(Payment payment) async {
+    if (_acting) return;
+    final reason = await _promptReason(
+      title: 'Refund payment?',
+      message:
+          'Payment #${payment.id} of ৳${_fmtRevenue(payment.amount)} will be '
+          'marked refunded. The reason is kept in the payment notes.',
+      actionLabel: 'Refund',
+      hint: 'e.g. Customer request',
+    );
+    if (reason == null || !mounted) return;
+
+    setState(() => _acting = true);
+    final result = await ref
+        .read(adminServiceProvider)
+        .refundPayment(payment.id, reason: reason.isEmpty ? null : reason);
+    if (!mounted) return;
+    setState(() => _acting = false);
+    _showSnack(
+      result != null ? 'Payment refunded' : 'Could not refund the payment',
+    );
+    if (result != null) await _loadAll();
+  }
+
+  Future<void> _voidPayment(Payment payment) async {
+    if (_acting) return;
+    final reason = await _promptReason(
+      title: 'Void payment?',
+      message:
+          'Payment #${payment.id} of ৳${_fmtRevenue(payment.amount)} will be '
+          'voided and retained in the audit history.',
+      actionLabel: 'Void',
+      hint: 'e.g. Duplicate payment',
+    );
+    if (reason == null || !mounted) return;
+
+    setState(() => _acting = true);
+    final result = await ref
+        .read(adminServiceProvider)
+        .voidPayment(payment.id, reason: reason.isEmpty ? 'Voided by admin' : reason);
     if (!mounted) return;
     setState(() => _acting = false);
     _showSnack(
       result != null ? 'Payment voided' : 'Could not void the payment',
     );
     if (result != null) await _loadAll();
+  }
+
+  Future<String?> _promptReason({
+    required String title,
+    required String message,
+    required String actionLabel,
+    required String hint,
+  }) {
+    return showDialog<String>(
+      context: context,
+      builder: (_) => _PaymentReasonDialog(
+        title: title,
+        message: message,
+        actionLabel: actionLabel,
+        hint: hint,
+      ),
+    );
   }
 
   Future<void> _signOut() async {
@@ -708,39 +823,152 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen>
   }
 
   Widget _buildPaymentsTab() {
-    final payments = _payments;
-    if (payments == null || payments.isEmpty) {
-      return const CgEmptyState(
-        icon: Icons.payments_outlined,
-        message: 'No payments found.',
-      );
-    }
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-      itemCount: payments.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 10),
-      itemBuilder: (context, index) {
-        final p = payments[index];
-        final canVoid =
-            p.status != PaymentStatus.voided &&
-            p.status != PaymentStatus.refunded;
-        return CgTile(
-          icon: Icons.payments_rounded,
-          title: '৳${_fmtRevenue(p.amount)}',
-          subtitle:
-              '${_paymentMethodLabel(p.method)} · '
-              '${_paymentStatusLabel(p.status)}'
-              '${p.cardLastFour != null ? ' · *${p.cardLastFour}' : ''}',
-          trailing: canVoid
-              ? CgIconAction(
-                  icon: Icons.block_rounded,
-                  semanticLabel: 'Void payment',
-                  color: CgColorConstants.danger,
-                  onTap: () => _voidPayment(p),
-                )
-              : null,
-        );
-      },
+    final payments = _payments ?? <Payment>[];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final entry in <(String?, String)>[
+                  (null, 'All statuses'),
+                  ('pending', 'Pending'),
+                  ('completed', 'Completed'),
+                  ('failed', 'Failed'),
+                  ('refunded', 'Refunded'),
+                  ('voided', 'Voided'),
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: CgChip(
+                      key: Key('payment-status-filter-${entry.$2}'),
+                      label: entry.$2,
+                      icon: Icons.filter_list_rounded,
+                      selected: _paymentStatusFilter == entry.$1,
+                      onTap: _acting
+                          ? () {}
+                          : () => _setPaymentFilters(
+                              status: entry.$1,
+                              method: _paymentMethodFilter,
+                            ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final entry in <(String?, String)>[
+                  (null, 'All methods'),
+                  ('card', 'Card'),
+                  ('cash', 'Cash'),
+                  ('bkash', 'bKash'),
+                  ('nagad', 'Nagad'),
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: CgChip(
+                      key: Key('payment-method-filter-${entry.$2}'),
+                      label: entry.$2,
+                      icon: Icons.payments_outlined,
+                      selected: _paymentMethodFilter == entry.$1,
+                      onTap: _acting
+                          ? () {}
+                          : () => _setPaymentFilters(
+                              status: _paymentStatusFilter,
+                              method: entry.$1,
+                            ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        if (payments.isEmpty)
+          const Expanded(
+            child: CgEmptyState(
+              icon: Icons.payments_outlined,
+              message: 'No payments found.',
+            ),
+          )
+        else
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+              itemCount: payments.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              itemBuilder: (context, index) {
+                final p = payments[index];
+                final actions = <Widget>[];
+                if (p.status == PaymentStatus.pending) {
+                  actions.addAll([
+                    CgIconAction(
+                      key: Key('approve-payment-${p.id}'),
+                      icon: Icons.check_rounded,
+                      semanticLabel: 'Approve payment',
+                      onTap: _acting ? null : () => _approvePayment(p),
+                    ),
+                    const SizedBox(width: 6),
+                    CgIconAction(
+                      key: Key('reject-payment-${p.id}'),
+                      icon: Icons.close_rounded,
+                      semanticLabel: 'Reject payment',
+                      color: CgColorConstants.danger,
+                      onTap: _acting ? null : () => _rejectPayment(p),
+                    ),
+                    const SizedBox(width: 6),
+                  ]);
+                }
+                if (p.status == PaymentStatus.completed) {
+                  actions.addAll([
+                    CgIconAction(
+                      key: Key('refund-payment-${p.id}'),
+                      icon: Icons.undo_rounded,
+                      semanticLabel: 'Refund payment',
+                      onTap: _acting ? null : () => _refundPayment(p),
+                    ),
+                    const SizedBox(width: 6),
+                  ]);
+                }
+                if (p.status == PaymentStatus.pending ||
+                    p.status == PaymentStatus.failed) {
+                  actions.add(
+                    CgIconAction(
+                      key: Key('void-payment-${p.id}'),
+                      icon: Icons.block_rounded,
+                      semanticLabel: 'Void payment',
+                      color: CgColorConstants.danger,
+                      onTap: _acting ? null : () => _voidPayment(p),
+                    ),
+                  );
+                }
+                return CgTile(
+                  icon: Icons.payments_rounded,
+                  title: '৳${_fmtRevenue(p.amount)}',
+                  subtitle:
+                      '${_paymentMethodLabel(p.method)} · '
+                      '${_paymentStatusLabel(p.status)}'
+                      '${p.cardLastFour != null ? ' · *${p.cardLastFour}' : ''}'
+                      '${p.walletNumber != null ? ' · ${p.walletNumber}' : ''}',
+                  trailing: actions.isEmpty
+                      ? null
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: actions,
+                        ),
+                );
+              },
+            ),
+          ),
+      ],
     );
   }
 
@@ -900,6 +1128,86 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen>
       b.write(amount[i]);
     }
     return b.toString();
+  }
+}
+
+/// Reason prompt for payment actions (reject / refund / void).
+///
+/// Owns its [TextEditingController] and disposes it in [State.dispose] —
+/// disposing it right after `showDialog` returns would race the dialog's
+/// exit animation (the widget would still be in the tree).
+class _PaymentReasonDialog extends StatefulWidget {
+  const _PaymentReasonDialog({
+    required this.title,
+    required this.message,
+    required this.actionLabel,
+    required this.hint,
+  });
+
+  final String title;
+  final String message;
+  final String actionLabel;
+  final String hint;
+
+  @override
+  State<_PaymentReasonDialog> createState() => _PaymentReasonDialogState();
+}
+
+class _PaymentReasonDialogState extends State<_PaymentReasonDialog> {
+  final _reasonController = TextEditingController();
+
+  @override
+  void dispose() {
+    _reasonController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = CgColors.of(context);
+    return AlertDialog(
+      backgroundColor: c.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(CgRadii.card),
+      ),
+      title: Text(widget.title, style: CgType.t20.copyWith(color: c.text)),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(widget.message, style: CgType.b14.copyWith(color: c.text2)),
+            const SizedBox(height: 16),
+            TextField(
+              key: const Key('payment-reason-input'),
+              controller: _reasonController,
+              autofocus: true,
+              maxLines: 3,
+              decoration: InputDecoration(
+                labelText: 'Reason (optional)',
+                hintText: widget.hint,
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          style: TextButton.styleFrom(foregroundColor: c.text2),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          key: const Key('payment-reason-confirm'),
+          onPressed: () =>
+              Navigator.of(context).pop(_reasonController.text.trim()),
+          style: TextButton.styleFrom(
+            foregroundColor: CgColorConstants.danger,
+          ),
+          child: Text(widget.actionLabel),
+        ),
+      ],
+    );
   }
 }
 

@@ -21,7 +21,8 @@ class Payment(Base):
     __tablename__ = "payments"
     
     id = Column(Integer, primary_key=True, index=True)
-    booking_id = Column(Integer, ForeignKey("bookings.id"), nullable=False)
+    # Null for package-subscription payments (no booking involved)
+    booking_id = Column(Integer, ForeignKey("bookings.id"), nullable=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     amount = Column(Float, nullable=False)
     method = Column(Enum(PaymentMethod), nullable=False)

@@ -22,6 +22,16 @@ class _GuidesScreenState extends ConsumerState<GuidesScreen> {
   final _search = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    // guidesProvider only loads once when first created; refresh on open so
+    // a guide who registered after the app started shows up without a restart.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
+  }
+
+  @override
   void dispose() {
     _search.dispose();
     super.dispose();

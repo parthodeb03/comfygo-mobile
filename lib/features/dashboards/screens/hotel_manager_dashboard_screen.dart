@@ -358,7 +358,7 @@ class _HotelManagerDashboardScreenState
                           title: '৳${_fmt(payment.amount)} · '
                               '${_paymentMethodLabel(payment.method)}',
                           subtitle:
-                              'Booking #${payment.bookingId} · payment pending',
+                              payment.bookingId != null ? 'Booking #${payment.bookingId} · payment pending' : 'Package payment · payment pending',
                           trailing: CgIconAction(
                             key: Key('manager-payment-approve-${payment.id}'),
                             icon: Icons.verified_outlined,

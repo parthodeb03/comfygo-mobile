@@ -5,6 +5,7 @@ from ...core.database import get_db
 from ...models.user import User, Admin
 from ...models.booking import Booking
 from ...models.payment import Payment, PaymentStatus
+from ...models.booking import BookingStatus
 from ...models.hotel import Hotel
 from ...models.guide import Guide
 from ...models.transport import Transport
@@ -12,7 +13,7 @@ from ...models.user import UserRole
 from ...models.package import UserPackage, PackageStatus
 from ...services.auth_service import authenticate_admin, create_access_token
 from ...schemas.user import AdminLoginRequest, AuthResponse, UserResponse
-from ...schemas.payment import PaymentResponse, VoidRequest
+from ...schemas.payment import PaymentResponse, VoidRequest, RefundRequest
 from ...schemas.booking import BookingResponse
 from ...schemas.hotel import HotelResponse
 from ...schemas.package import UserPackageResponse
@@ -186,13 +187,97 @@ def void_payment(
     db: Session = Depends(get_db),
 ):
     payment = db.query(Payment).filter(Payment.id == payment_id).first()
-    if payment:
-        payment.status = PaymentStatus.voided
+    if not payment:
+        raise HTTPException(status_code=404, detail="Payment not found")
+    if payment.status in (
+        PaymentStatus.completed,
+        PaymentStatus.refunded,
+        PaymentStatus.voided,
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail=f"Cannot void a payment in '{payment.status.value}' status",
+        )
+    payment.status = PaymentStatus.voided
+    payment.notes = data.reason
+    db.commit()
+    db.refresh(payment)
+    return PaymentResponse.model_validate(payment)
+
+
+@router.put("/payments/{payment_id}/approve", response_model=PaymentResponse)
+def approve_payment(
+    payment_id: int,
+    _: Admin = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    """Approve a pending payment (cash collected / verified) → completed.
+
+    Also confirms a still-pending booking, like the staff confirm endpoint.
+    """
+    payment = db.query(Payment).filter(Payment.id == payment_id).first()
+    if not payment:
+        raise HTTPException(status_code=404, detail="Payment not found")
+    if payment.status != PaymentStatus.pending:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Only pending payments can be approved (current: {payment.status.value})",
+        )
+    payment.status = PaymentStatus.completed
+    booking = db.query(Booking).filter(Booking.id == payment.booking_id).first()
+    if booking is not None and booking.status == BookingStatus.pending:
+        booking.status = BookingStatus.confirmed
+    db.commit()
+    db.refresh(payment)
+    return PaymentResponse.model_validate(payment)
+
+
+@router.put("/payments/{payment_id}/reject", response_model=PaymentResponse)
+def reject_payment(
+    payment_id: int,
+    data: RefundRequest,
+    _: Admin = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    """Reject verification of a pending payment → failed (reason kept in notes)."""
+    payment = db.query(Payment).filter(Payment.id == payment_id).first()
+    if not payment:
+        raise HTTPException(status_code=404, detail="Payment not found")
+    if payment.status != PaymentStatus.pending:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Only pending payments can be rejected (current: {payment.status.value})",
+        )
+    payment.status = PaymentStatus.failed
+    if data.reason:
         payment.notes = data.reason
-        db.commit()
-        db.refresh(payment)
-        return PaymentResponse.model_validate(payment)
-    raise HTTPException(status_code=404, detail="Payment not found")
+    db.commit()
+    db.refresh(payment)
+    return PaymentResponse.model_validate(payment)
+
+
+@router.put("/payments/{payment_id}/refund", response_model=PaymentResponse)
+def refund_payment(
+    payment_id: int,
+    data: RefundRequest,
+    _: Admin = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    """Refund a completed payment → refunded (reason kept in notes)."""
+    payment = db.query(Payment).filter(Payment.id == payment_id).first()
+    if not payment:
+        raise HTTPException(status_code=404, detail="Payment not found")
+    if payment.status != PaymentStatus.completed:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Only completed payments can be refunded (current: {payment.status.value})",
+        )
+    payment.status = PaymentStatus.refunded
+    if data.reason:
+        payment.notes = data.reason
+    db.commit()
+    db.refresh(payment)
+    return PaymentResponse.model_validate(payment)
 
 @router.get("/user-packages", response_model=dict)
 def get_user_packages(

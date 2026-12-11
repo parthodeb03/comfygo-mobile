@@ -234,6 +234,89 @@ class AdminService { // Phase 2 · Core Features and Data (5 Oct – 1 Nov 2026)
     }
   }
 
+  /// The server's own explanation for a failed call (e.g. "Only pending
+  /// payments can be approved"), so a rejection is diagnosable from the log
+  /// instead of a bare "Could not approve".
+  String? _errorDetail(DioException e) {
+    final data = e.response?.data;
+    final detail = data is Map ? data['detail'] : null;
+    return 'status=${e.response?.statusCode ?? e.type.name} detail=$detail';
+  }
+
+  // ═══════════════════════════════════════════════════
+  // APPROVE PAYMENT
+  // ═══════════════════════════════════════════════════
+  Future<Payment?> approvePayment(int id) async {
+    try {
+      final response = await _apiClient.dio.put(
+        '/api/v1/admin/payments/$id/approve',
+      );
+
+      if (response.statusCode == 200) {
+        return Payment.fromJson(response.data);
+      }
+
+      return null;
+    } on DioException catch (e) {
+      AppLogger.error(
+        'Error approving payment ${_errorDetail(e)}',
+        e.error,
+        e.stackTrace,
+      );
+      return null;
+    }
+  }
+
+  // ═══════════════════════════════════════════════════
+  // REJECT PAYMENT
+  // ═══════════════════════════════════════════════════
+  Future<Payment?> rejectPayment(int id, {String? reason}) async {
+    try {
+      final response = await _apiClient.dio.put(
+        '/api/v1/admin/payments/$id/reject',
+        data: {'reason': reason},
+      );
+
+      if (response.statusCode == 200) {
+        return Payment.fromJson(response.data);
+      }
+
+      return null;
+    } on DioException catch (e) {
+      AppLogger.error(
+        'Error rejecting payment ${_errorDetail(e)}',
+        e.error,
+        e.stackTrace,
+      );
+      return null;
+    }
+  }
+
+  // ═══════════════════════════════════════════════════
+  // REFUND PAYMENT
+  // ═══════════════════════════════════════════════════
+  Future<Payment?> refundPayment(int id, {String? reason}) async {
+    try {
+      final response = await _apiClient.dio.put(
+        '/api/v1/admin/payments/$id/refund',
+        data: {'reason': reason},
+      );
+
+      if (response.statusCode == 200) {
+        return Payment.fromJson(response.data);
+      }
+
+      return null;
+    } on DioException catch (e) {
+      AppLogger.error(
+        'Error refunding payment ${_errorDetail(e)}',
+        e.error,
+        e.stackTrace,
+      );
+      return null;
+    }
+  }
+
   // ═══════════════════════════════════════════════════
   // VOID PAYMENT
   // ═══════════════════════════════════════════════════
@@ -251,7 +334,7 @@ class AdminService { // Phase 2 · Core Features and Data (5 Oct – 1 Nov 2026)
       return null;
     } on DioException catch (e) {
       AppLogger.error(
-        'Error voiding payment: ${e.message}',
+        'Error voiding payment ${_errorDetail(e)}',
         e.error,
         e.stackTrace,
       );
