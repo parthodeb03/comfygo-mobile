@@ -52,6 +52,30 @@ class GuideService { // Phase 2 · Core Features and Data (5 Oct – 1 Nov 2026)
   }
 
   // ═══════════════════════════════════════════════════
+  // GET THE SIGNED-IN GUIDE'S OWN PROFILE (dashboard)
+  // ═══════════════════════════════════════════════════
+  Future<Guide?> getMyGuideProfile() async {
+    try {
+      final response = await _apiClient.dio.get('/api/v1/guides/me');
+
+      if (response.statusCode == 200) {
+        return Guide.fromJson(response.data);
+      }
+
+      return null;
+    } on DioException catch (e) {
+      // A guide account without a listing yet answers 404 — not an error.
+      if (e.response?.statusCode == 404) return null;
+      AppLogger.error(
+        'Error fetching my guide profile: ${e.message}',
+        e.error,
+        e.stackTrace,
+      );
+      return null;
+    }
+  }
+
+  // ═══════════════════════════════════════════════════
   // GET GUIDE BY ID
   // ═══════════════════════════════════════════════════
   Future<Guide?> getGuideById(int id) async {

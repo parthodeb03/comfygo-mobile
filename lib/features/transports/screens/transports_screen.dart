@@ -92,37 +92,6 @@ class _TransportsScreenState extends ConsumerState<TransportsScreen> {
                 children: [
                   Row(
                     children: [
-                      const Expanded(
-                        child: _RoutePoint(city: 'Dhaka', code: 'DAC'),
-                      ),
-                      Container(
-                        width: 38,
-                        height: 38,
-                        margin: const EdgeInsets.symmetric(horizontal: 8),
-                        decoration: BoxDecoration(
-                          gradient: c.gMain,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          _roundTrip
-                              ? Icons.sync_alt_rounded
-                              : Icons.flight_rounded,
-                          color: c.onPrimary,
-                          size: 19,
-                        ),
-                      ),
-                      const Expanded(
-                        child: _RoutePoint(
-                          city: 'Sylhet',
-                          code: 'ZYL',
-                          alignEnd: true,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
                       Expanded(
                         child: CgPillButton(
                           onTap: _load,
@@ -390,35 +359,6 @@ class _TripPill extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _RoutePoint extends StatelessWidget {
-  const _RoutePoint({
-    required this.city,
-    required this.code,
-    this.alignEnd = false,
-  });
-
-  final String city;
-  final String code;
-  final bool alignEnd;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = CgColors.of(context);
-    return Column(
-      crossAxisAlignment:
-          alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-      children: [
-        Text(
-          code,
-          style: CgType.h1Bold.copyWith(fontSize: 24, color: c.text),
-        ),
-        const SizedBox(height: 4),
-        Text(city, style: CgType.l12.copyWith(color: c.text2)),
-      ],
     );
   }
 }

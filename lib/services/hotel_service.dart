@@ -52,6 +52,31 @@ class HotelService { // Phase 2 · Core Features and Data (5 Oct – 1 Nov 2026)
   }
 
   // ═══════════════════════════════════════════════════
+  // GET THE SIGNED-IN MANAGER'S HOTELS (dashboard)
+  // ═══════════════════════════════════════════════════
+  Future<List<Hotel>> getMyHotels() async {
+    try {
+      final response = await _apiClient.dio.get('/api/v1/hotels/mine');
+
+      if (response.statusCode == 200) {
+        final data = response.data;
+        return (data['items'] as List)
+            .map((json) => Hotel.fromJson(json))
+            .toList();
+      }
+
+      return [];
+    } on DioException catch (e) {
+      AppLogger.error(
+        'Error fetching my hotels: ${e.message}',
+        e.error,
+        e.stackTrace,
+      );
+      return [];
+    }
+  }
+
+  // ═══════════════════════════════════════════════════
   // GET HOTEL BY ID
   // ═══════════════════════════════════════════════════
   Future<Hotel?> getHotelById(int id) async {

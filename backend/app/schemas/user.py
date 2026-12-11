@@ -20,6 +20,10 @@ class UserCreate(UserBase):
     specialization: Optional[str] = None
     experience: Optional[int] = None
     daily_rate: Optional[float] = None
+    # Hotel managers pick the hotel they manage; guides pick where they work
+    hotel_id: Optional[int] = None
+    division: Optional[str] = None
+    district: Optional[str] = None
 
 # Update schemas
 class UserUpdate(BaseModel):

@@ -47,6 +47,41 @@ class BookingService { // Phase 2 · Core Features and Data (5 Oct – 1 Nov 202
   }
 
   // ═══════════════════════════════════════════════════
+  // GET BOOKINGS FOR THE MANAGER'S HOTELS / GUIDE PROFILE
+  // ═══════════════════════════════════════════════════
+  Future<List<Booking>> getManagedBookings({
+    String? status,
+    int page = 1,
+    int limit = 100,
+  }) async {
+    try {
+      final queryParams = <String, dynamic>{'page': page, 'limit': limit};
+      if (status != null) queryParams['status'] = status;
+
+      final response = await _apiClient.dio.get(
+        '/api/v1/bookings/managed',
+        queryParameters: queryParams,
+      );
+
+      if (response.statusCode == 200) {
+        final data = response.data;
+        return (data['items'] as List)
+            .map((json) => Booking.fromJson(json))
+            .toList();
+      }
+
+      return [];
+    } on DioException catch (e) {
+      AppLogger.error(
+        'Error fetching managed bookings: ${e.message}',
+        e.error,
+        e.stackTrace,
+      );
+      return [];
+    }
+  }
+
+  // ═══════════════════════════════════════════════════
   // GET BOOKING BY ID
   // ═══════════════════════════════════════════════════
   Future<Booking?> getBookingById(int id) async {

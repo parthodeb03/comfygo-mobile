@@ -6,7 +6,8 @@ import '../theme/design_tokens.dart';
 /// Soft, nature-inspired backdrop: a gentle green wash, glowing sunlit blobs
 /// and a faint hill silhouette. Keeps screens from looking empty while text
 /// and cards stay fully readable on top.
-class NatureBackground extends StatelessWidget { // Phase 1 · Foundation and UI (20 Sep – 4 Oct 2026): project setup, theme, routes, widgets, mock-data screens.
+class NatureBackground extends StatelessWidget {
+  // Phase 1 · Foundation and UI (20 Sep – 4 Oct 2026): project setup, theme, routes, widgets, mock-data screens.
   final Widget? child;
 
   const NatureBackground({super.key, this.child});
@@ -37,14 +38,14 @@ class PhotoBackground extends StatelessWidget {
 
   const PhotoBackground({
     super.key,
-    this.asset = 'assets/images/bg_list_green.jpg',
+    this.asset = 'assets/images/mountain.jfif',
     this.child,
   });
 
   /// Standard usage: fills the parent and layers [child] on top.
   static Widget wrap({
     required Widget child,
-    String asset = 'assets/images/bg_list_green.jpg',
+    String asset = 'assets/images/mountain.jfif',
   }) => Stack(
     fit: StackFit.expand,
     children: [

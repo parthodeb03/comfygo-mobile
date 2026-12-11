@@ -4,15 +4,18 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/comfy_design.dart';
 import '../../../core/utils/navigation.dart';
 import '../../../core/widgets/comfy_page.dart';
 import '../../../core/widgets/comfy_ui.dart';
 import '../../../models/models.dart';
+import '../../../state/auth_provider.dart';
 import '../../../state/service_providers.dart';
 
-class AdminPanelScreen extends ConsumerStatefulWidget { // Phase 1 · Foundation and UI (20 Sep – 4 Oct 2026): project setup, theme, routes, widgets, mock-data screens.
+class AdminPanelScreen extends ConsumerStatefulWidget {
+  // Phase 1 · Foundation and UI (20 Sep – 4 Oct 2026): project setup, theme, routes, widgets, mock-data screens.
   const AdminPanelScreen({super.key});
 
   @override
@@ -125,6 +128,12 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen>
     if (result != null) await _loadAll();
   }
 
+  Future<void> _signOut() async {
+    await ref.read(authProvider.notifier).logout();
+    if (!mounted) return;
+    context.go('/login');
+  }
+
   Future<bool?> _confirm({
     required String title,
     required String message,
@@ -174,13 +183,25 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen>
         children: [
           CgPageTitle(
             title: 'Admin Panel',
-            subtitle: 'Users, bookings, payments and listings',
+            subtitle: 'Track users, listings, bookings and payments',
             onBack: () => goBack(context),
-            trailing: CgIconAction(
-              key: const Key('admin-refresh'),
-              icon: Icons.refresh_rounded,
-              semanticLabel: 'Refresh',
-              onTap: _loading ? null : _loadAll,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CgIconAction(
+                  key: const Key('admin-refresh'),
+                  icon: Icons.refresh_rounded,
+                  semanticLabel: 'Refresh',
+                  onTap: _loading ? null : _loadAll,
+                ),
+                const SizedBox(width: 8),
+                CgIconAction(
+                  key: const Key('admin-sign-out'),
+                  icon: Icons.logout_rounded,
+                  semanticLabel: 'Sign out',
+                  onTap: _signOut,
+                ),
+              ],
             ),
           ),
           if (_loading)
@@ -218,17 +239,37 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen>
                           children: [
                             Expanded(
                               child: _StatCard(
-                                icon: Icons.payments_rounded,
-                                value: '৳${_fmtRevenue(_stats?['revenue'])}',
-                                label: 'Revenue',
+                                icon: Icons.business_rounded,
+                                value: '${_stats?['hotels'] ?? 0}',
+                                label: 'Hotels',
                               ),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
                               child: _StatCard(
-                                icon: Icons.card_membership_rounded,
-                                value: '${_stats?['active_packages'] ?? 0}',
-                                label: 'Plans',
+                                icon: Icons.record_voice_over_rounded,
+                                value: '${_stats?['guides'] ?? 0}',
+                                label: 'Guides',
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _StatCard(
+                                icon: Icons.directions_bus_rounded,
+                                value: '${_stats?['transports'] ?? 0}',
+                                label: 'Transport',
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _StatCard(
+                                icon: Icons.payments_rounded,
+                                value: '৳${_fmtRevenue(_stats?['revenue'])}',
+                                label: 'Revenue',
                               ),
                             ),
                           ],
@@ -387,8 +428,7 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen>
                       size: const Size(150, 150),
                       painter: _DonutPainter(
                         values: [
-                          for (final entry in typeData)
-                            entry.$2.toDouble(),
+                          for (final entry in typeData) entry.$2.toDouble(),
                         ],
                         colors: [for (final entry in typeData) entry.$3],
                         emptyColor: c.line,
@@ -512,6 +552,45 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen>
                     ],
                   ),
                 ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _dashboardCard(
+          title: 'Platform inventory',
+          subtitle: 'Everything currently live in the app',
+          child: Column(
+            children: [
+              CgInfoRow(
+                label: 'Tourists',
+                value: '${_stats?['tourists'] ?? 0}',
+              ),
+              CgInfoRow(
+                label: 'Hotel managers',
+                value: '${_stats?['hotel_managers'] ?? 0}',
+              ),
+              CgInfoRow(
+                label: 'Guide listings',
+                value: '${_stats?['guides'] ?? 0}',
+              ),
+              CgInfoRow(label: 'Hotels', value: '${_stats?['hotels'] ?? 0}'),
+              CgInfoRow(
+                label: 'Transport services',
+                value: '${_stats?['transports'] ?? 0}',
+              ),
+              CgInfoRow(
+                label: 'Bookings awaiting approval',
+                value: '${_stats?['pending_bookings'] ?? 0}',
+              ),
+              CgInfoRow(
+                label: 'Payments awaiting approval',
+                value: '${_stats?['pending_payments'] ?? 0}',
+              ),
+              CgInfoRow(
+                label: 'Active subscriptions',
+                value: '${_stats?['active_packages'] ?? 0}',
+                showDivider: false,
+              ),
             ],
           ),
         ),
@@ -748,9 +827,7 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen>
         const SizedBox(height: 8),
         for (var i = 0; i < packages.length; i++)
           Padding(
-            padding: EdgeInsets.only(
-              bottom: i == packages.length - 1 ? 0 : 10,
-            ),
+            padding: EdgeInsets.only(bottom: i == packages.length - 1 ? 0 : 10),
             child: CgTile(
               icon: Icons.card_membership_rounded,
               title:
@@ -872,10 +949,7 @@ class _StatCard extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: CgType.l12.copyWith(
-                    fontSize: 11,
-                    color: c.text2,
-                  ),
+                  style: CgType.l12.copyWith(fontSize: 11, color: c.text2),
                 ),
               ],
             ),

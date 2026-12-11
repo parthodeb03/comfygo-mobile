@@ -45,17 +45,22 @@ class User {
   });
 
   factory User.fromJson(Map<String, dynamic> json) {
+    // Admin payloads historically omitted `created_at` (null), and some
+    // endpoints omit optional fields — parse defensively so a missing
+    // timestamp can never crash sign-in / session restore.
+    final createdRaw = json['created_at']?.toString();
+    final updatedRaw = json['updated_at']?.toString();
     return User(
-      id: json['id'],
-      email: json['email'],
-      fullName: json['full_name'],
-      phone: json['phone'] ?? '',
-      role: _parseRole(json['role']),
-      profileImage: json['profile_image'],
-      createdAt: DateTime.parse(json['created_at']),
-      updatedAt: json['updated_at'] != null
-          ? DateTime.parse(json['updated_at'])
-          : null,
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      email: json['email']?.toString() ?? '',
+      fullName: json['full_name']?.toString() ?? '',
+      phone: json['phone']?.toString() ?? '',
+      role: _parseRole(json['role']?.toString()),
+      profileImage: json['profile_image']?.toString(),
+      createdAt:
+          (createdRaw != null ? DateTime.tryParse(createdRaw) : null) ??
+          DateTime.fromMillisecondsSinceEpoch(0),
+      updatedAt: updatedRaw != null ? DateTime.tryParse(updatedRaw) : null,
       address: json['address'],
       nationality: json['nationality'],
       bio: json['bio'],
@@ -89,8 +94,8 @@ class User {
     };
   }
 
-  static UserRole _parseRole(String role) {
-    switch (role.toLowerCase()) {
+  static UserRole _parseRole(String? role) {
+    switch (role?.toLowerCase()) {
       case 'tourist':
         return UserRole.tourist;
       case 'guide':

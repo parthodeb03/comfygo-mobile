@@ -386,7 +386,9 @@ void main() {
       expect(find.text('Dashboard'), findsOneWidget);
       expect(find.text('Bookings by service'), findsOneWidget);
       expect(find.text('Bookings by status'), findsOneWidget);
-      await tester.drag(find.byType(ListView).first, const Offset(0, -700));
+      // The dashboard ListView now also holds a Platform inventory card
+      // above Revenue summary, so scroll further to reach it.
+      await tester.drag(find.byType(ListView).first, const Offset(0, -1600));
       await tester.pumpAndSettle();
       expect(find.text('Revenue summary'), findsOneWidget);
       expect(tester.takeException(), isNull);

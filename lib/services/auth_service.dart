@@ -59,6 +59,9 @@ class AuthService { // Phase 2 · Core Features and Data (5 Oct – 1 Nov 2026):
     String? specialization,
     int? experience,
     double? dailyRate,
+    int? hotelId,
+    String? division,
+    String? district,
   }) async {
     try {
       final Map<String, dynamic> data = {
@@ -77,6 +80,9 @@ class AuthService { // Phase 2 · Core Features and Data (5 Oct – 1 Nov 2026):
       if (specialization != null) data['specialization'] = specialization;
       if (experience != null) data['experience'] = experience;
       if (dailyRate != null) data['daily_rate'] = dailyRate;
+      if (hotelId != null) data['hotel_id'] = hotelId;
+      if (division != null) data['division'] = division;
+      if (district != null) data['district'] = district;
 
       final response = await _apiClient.dio.post(
         '/api/v1/auth/register',

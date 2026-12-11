@@ -11,7 +11,8 @@ import '../widgets/reference_theme.dart';
 /// two entry actions. Shown once the intro slides are done, before sign in.
 ///
 /// The layout follows the reference; the palette is green rather than aqua.
-class WelcomeScreen extends StatelessWidget { // Phase 1 · Foundation and UI (20 Sep – 4 Oct 2026): project setup, theme, routes, widgets, mock-data screens.
+class WelcomeScreen extends StatelessWidget {
+  // Phase 1 · Foundation and UI (20 Sep – 4 Oct 2026): project setup, theme, routes, widgets, mock-data screens.
   const WelcomeScreen({super.key});
 
   /// Soft leaf-green page background.

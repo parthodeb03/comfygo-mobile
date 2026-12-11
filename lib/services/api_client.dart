@@ -94,8 +94,19 @@ class _AuthInterceptor extends Interceptor {
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
-    // Skip token for auth endpoints
-    if (options.path.contains('/auth/')) {
+    // Skip the token only for endpoints that establish or repair a session.
+    // `/auth/profile` MUST be authenticated — skipping it made profile loads
+    // and profile saves fail with 401 and broke session restore on startup.
+    final path = options.path;
+    final isSessionEndpoint =
+        path.contains('/auth/login') ||
+        path.contains('/auth/register') ||
+        path.contains('/auth/refresh') ||
+        path.contains('/auth/forgot-password') ||
+        path.contains('/auth/verify-code') ||
+        path.contains('/auth/reset-password') ||
+        path.contains('/admin/login');
+    if (isSessionEndpoint) {
       return handler.next(options);
     }
 

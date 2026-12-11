@@ -11,19 +11,23 @@ class GuideBase(BaseModel):
     phone: Optional[str] = None
     email: Optional[str] = None
     location: Optional[str] = None
+    is_available: bool = True
 
 class GuideCreate(GuideBase):
     # Only honored when an admin creates a profile on someone else's behalf
     user_id: Optional[int] = None
 
 class GuideUpdate(BaseModel):
+    name: Optional[str] = None
     bio: Optional[str] = None
     languages: Optional[List[str]] = None
     specialization: Optional[str] = None
+    experience: Optional[int] = None
     daily_rate: Optional[float] = None
     phone: Optional[str] = None
     email: Optional[str] = None
     location: Optional[str] = None
+    is_available: Optional[bool] = None
 
 class GuideResponse(GuideBase):
     id: int

@@ -11,7 +11,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-void main() { // Phase 3 · Testing and Finalization (2 Nov – 22 Nov 2026): tests, defect fixes, accessibility, docs, release build.
+void main() {
+  // Phase 3 · Testing and Finalization (2 Nov – 22 Nov 2026): tests, defect fixes, accessibility, docs, release build.
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   group('Bangladesh photo assets (division-wise & spot-wise)', () {
@@ -129,13 +130,15 @@ void main() { // Phase 3 · Testing and Finalization (2 Nov – 22 Nov 2026): te
     expect(find.text('Category'), findsOneWidget);
     expect(find.text('All'), findsOneWidget);
     expect(find.text('Mountain'), findsOneWidget);
-    expect(find.text('Bandarban'), findsNWidgets(2));
-    expect(find.text('Sundarbans'), findsNWidgets(2));
+    // Mosaic tiles are image-only: the destination name lives in the tile's
+    // semantics label ("Bandarban, Chattogram"), not a visible Text widget.
+    expect(find.bySemanticsLabel('Bandarban, Chattogram'), findsOneWidget);
+    expect(find.bySemanticsLabel('Sundarbans, Khulna'), findsOneWidget);
 
     await tester.tap(find.text('Mountain'));
     await tester.pumpAndSettle();
-    expect(find.text('Bandarban'), findsNWidgets(2));
-    expect(find.text('Sundarbans'), findsNothing);
+    expect(find.bySemanticsLabel('Bandarban, Chattogram'), findsOneWidget);
+    expect(find.bySemanticsLabel('Sundarbans, Khulna'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

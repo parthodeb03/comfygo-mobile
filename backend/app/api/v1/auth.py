@@ -23,6 +23,8 @@ from ...schemas.user import (
     UserUpdate,
 )
 from ...models.user import User, UserRole
+from ...models.hotel import Hotel
+from ...models.guide import Guide
 from ...core.rate_limit import rate_limit
 from ...services import reset_service
 
@@ -77,7 +79,23 @@ def register(
             status_code=status.HTTP_409_CONFLICT,
             detail="Email already registered"
         )
-    
+
+    # Hotel managers register against the hotel they will manage
+    if request.role == UserRole.hotel_manager and request.hotel_id is not None:
+        hotel = db.query(Hotel).filter(Hotel.id == request.hotel_id).first()
+        if hotel is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Selected hotel not found",
+            )
+
+    # Guides work in a district of a division; store it as their location
+    guide_location = None
+    if request.role == UserRole.guide and (request.division or request.district):
+        guide_location = ", ".join(
+            part for part in (request.district, request.division) if part
+        )
+
     user = create_user(
         db,
         email=request.email,
@@ -85,14 +103,32 @@ def register(
         full_name=request.full_name,
         phone=request.phone or "",
         role=request.role.value,
-        address=request.address,
+        address=request.address or guide_location,
         nationality=request.nationality,
         bio=request.bio,
         languages=request.languages,
         specialization=request.specialization,
         experience=request.experience,
-        daily_rate=request.daily_rate
+        daily_rate=request.daily_rate,
+        hotel_id=request.hotel_id if request.role == UserRole.hotel_manager else None,
     )
+
+    # A guide account needs a guide profile so tourists can book it and the
+    # guide dashboard has a listing to report on.
+    if request.role == UserRole.guide:
+        db.add(Guide(
+            user_id=user.id,
+            name=user.full_name,
+            bio=request.bio,
+            languages=request.languages or [],
+            specialization=request.specialization or "Local guide",
+            daily_rate=request.daily_rate or 0.0,
+            phone=request.phone or "",
+            email=user.email,
+            location=guide_location,
+            experience=request.experience or 0,
+        ))
+        db.commit()
     
     access_token = create_access_token(data={"sub": str(user.id), "role": user.role.value})
     refresh_token = create_refresh_token(data={"sub": str(user.id), "role": user.role.value})

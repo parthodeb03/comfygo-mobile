@@ -40,6 +40,34 @@ class PaymentService { // Phase 2 · Core Features and Data (5 Oct – 1 Nov 202
   }
 
   // ═══════════════════════════════════════════════════
+  // GET PAYMENTS FOR THE MANAGER'S HOTELS / GUIDE PROFILE
+  // ═══════════════════════════════════════════════════
+  Future<List<Payment>> getManagedPayments({int limit = 100}) async {
+    try {
+      final response = await _apiClient.dio.get(
+        '/api/v1/payments/managed',
+        queryParameters: {'limit': limit},
+      );
+
+      if (response.statusCode == 200) {
+        final data = response.data;
+        return (data['items'] as List)
+            .map((json) => Payment.fromJson(json))
+            .toList();
+      }
+
+      return [];
+    } on DioException catch (e) {
+      AppLogger.error(
+        'Error fetching managed payments: ${e.message}',
+        e.error,
+        e.stackTrace,
+      );
+      return [];
+    }
+  }
+
+  // ═══════════════════════════════════════════════════
   // GET PAYMENT BY ID
   // ═══════════════════════════════════════════════════
   Future<Payment?> getPaymentById(int id) async {

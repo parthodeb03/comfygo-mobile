@@ -10,39 +10,40 @@ import '../utils/navigation.dart';
 import 'nature_background.dart';
 
 /// Unique photography for each section of the app
-abstract final class TravelPhotos { // Phase 1 · Foundation and UI (20 Sep – 4 Oct 2026): project setup, theme, routes, widgets, mock-data screens.
-  // Home & General
-  static const String home = 'assets/images/bg_home.jfif';
-  static const String login = 'assets/images/bg_login.jfif';
+abstract final class TravelPhotos {
+  // Phase 1 · Foundation and UI (20 Sep – 4 Oct 2026): project setup, theme, routes, widgets, mock-data screens.
+  // Home & General (real bundled photos — the old bg_* placeholders never existed on disk)
+  static const String home = 'assets/images/background image.jfif';
+  static const String login = 'assets/images/mountain.jfif';
 
   // Destinations
-  static const String explore = 'assets/images/bg_explore.jfif';
-  static const String bandarban = 'assets/images/bg_bandarban.jfif';
-  static const String sundarbans = 'assets/images/bg_sundarbans.jpg';
-  static const String coxsBazar = 'assets/images/bg_coxs_bazar.jpg';
-  static const String sylhet = 'assets/images/bg_sylhet.jpg';
-  static const String dhaka = 'assets/images/bg_dhaka.jpg';
+  static const String explore = 'assets/images/background image.jfif';
+  static const String bandarban = 'assets/images/Bandarban/Bandarban.jfif';
+  static const String sundarbans = 'assets/images/Sundarban/Sundarbans.jfif';
+  static const String coxsBazar = 'assets/images/Coxs Bazar/Coxs_Bazar.jfif';
+  static const String sylhet = 'assets/images/divisions/sylhet.jpg';
+  static const String dhaka = 'assets/images/divisions/dhaka.jpg';
 
   // Hotels
-  static const String hotels = 'assets/images/bg_hotels.jpg';
+  static const String hotels = 'assets/images/spots/coxs_bazar.jpg';
 
   // List screens backdrop (photo from the project photos/ folder)
-  static const String listGreen = 'assets/images/bg_list_green.jpg';
+  static const String listGreen = 'assets/images/mountain.jfif';
 
   // Transport
   static const String transport = journey;
 
   // Guides
-  static const String guides = 'assets/images/bg_guides.jpg';
+  static const String guides = 'assets/images/Srimangal/Srimangal_1.jfif';
 
   // Bookings
-  static const String bookings = 'assets/images/bg_bookings.jpg';
+  static const String bookings = 'assets/images/background image.jfif';
 
   // Forest & Nature
-  static const String forest = 'assets/images/bg_forest.jfif';
+  static const String forest = 'assets/images/spots/sundarbans.jpg';
 
   // Journey
-  static const String journey = 'assets/images/bg_thanchi.jfif';
+  static const String journey = 'assets/images/Bandarban/Bandarban (2).jfif';
 
   // ───────────────────────────────────────────────────────────
   // DIVISION PHOTOS — real photography, one per division
@@ -354,8 +355,7 @@ class TravelBanner extends StatelessWidget {
         ),
         child: Stack(
           children: [
-            if (showImage)
-              Positioned.fill(child: TravelPhoto(asset: asset)),
+            if (showImage) Positioned.fill(child: TravelPhoto(asset: asset)),
             const Positioned.fill(
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -367,53 +367,53 @@ class TravelBanner extends StatelessWidget {
                 ),
               ),
             ),
-          Padding(
-            padding: EdgeInsets.all(
-              MediaQuery.sizeOf(context).width < 400 ? 22 : 32,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  eyebrow,
-                  style: const TextStyle(
-                    color: Color(0xFFFFDA79),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 2,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 620),
-                  child: Text(
-                    title,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: MediaQuery.sizeOf(context).width < 600
-                          ? 30
-                          : 42,
-                      height: 1.12,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
-                  child: Text(
-                    subtitle,
+            Padding(
+              padding: EdgeInsets.all(
+                MediaQuery.sizeOf(context).width < 400 ? 22 : 32,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    eyebrow,
                     style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 15,
-                      height: 1.5,
+                      color: Color(0xFFFFDA79),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 2,
                     ),
                   ),
-                ),
-                const SizedBox(height: 12),
-              ],
+                  const SizedBox(height: 18),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 620),
+                    child: Text(
+                      title,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: MediaQuery.sizeOf(context).width < 600
+                            ? 30
+                            : 42,
+                        height: 1.12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: Text(
+                      subtitle,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        height: 1.5,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+              ),
             ),
-          ),
           ],
         ),
       ),

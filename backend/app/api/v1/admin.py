@@ -6,6 +6,9 @@ from ...models.user import User, Admin
 from ...models.booking import Booking
 from ...models.payment import Payment, PaymentStatus
 from ...models.hotel import Hotel
+from ...models.guide import Guide
+from ...models.transport import Transport
+from ...models.user import UserRole
 from ...models.package import UserPackage, PackageStatus
 from ...services.auth_service import authenticate_admin, create_access_token
 from ...schemas.user import AdminLoginRequest, AuthResponse, UserResponse
@@ -31,6 +34,7 @@ def admin_login(
         raise HTTPException(status_code=401, detail="Invalid admin credentials")
     
     access_token = create_access_token(data={"sub": str(admin.id), "role": "admin"})
+    db.refresh(admin)
     
     return AuthResponse(
         access_token=access_token,
@@ -41,6 +45,7 @@ def admin_login(
             full_name=admin.full_name,
             phone="",
             role="admin",
+            created_at=admin.created_at,
         )
     )
 
@@ -219,10 +224,23 @@ def get_stats(_: Admin = Depends(get_current_admin), db: Session = Depends(get_d
     active_packages = db.query(UserPackage).filter(
         UserPackage.status == PackageStatus.active
     ).count()
-    
+
     return {
         "users": users_count,
+        "tourists": db.query(User).filter(User.role == UserRole.tourist).count(),
+        "hotel_managers": db.query(User).filter(
+            User.role == UserRole.hotel_manager
+        ).count(),
+        "guides": db.query(Guide).count(),
+        "hotels": db.query(Hotel).count(),
+        "transports": db.query(Transport).count(),
         "bookings": bookings_count,
+        "pending_bookings": db.query(Booking).filter(
+            Booking.status == "pending"
+        ).count(),
+        "pending_payments": db.query(Payment).filter(
+            Payment.status == PaymentStatus.pending
+        ).count(),
         "revenue": total_revenue,
         "active_packages": active_packages,
     }

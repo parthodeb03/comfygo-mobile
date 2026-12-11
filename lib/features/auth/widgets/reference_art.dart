@@ -10,7 +10,8 @@ import 'reference_theme.dart';
 /// The reference draws each destination as an inline SVG (sky gradient, sun,
 /// two ridge silhouettes and a pair of trees). Painting it keeps the screens
 /// identical at every size and avoids depending on remote imagery.
-class CgSceneArt extends StatelessWidget { // Phase 1 · Foundation and UI (20 Sep – 4 Oct 2026): project setup, theme, routes, widgets, mock-data screens.
+class CgSceneArt extends StatelessWidget {
+  // Phase 1 · Foundation and UI (20 Sep – 4 Oct 2026): project setup, theme, routes, widgets, mock-data screens.
   const CgSceneArt({super.key, required this.sky, required this.ridge});
 
   /// Upper colour of the sky gradient (`a[1]` in the reference data).
@@ -113,8 +114,13 @@ class CgPhotoHeader extends StatelessWidget {
     this.end = const Color(0xFF8FB39A),
     this.onBack,
     this.topPadding = 0,
+    this.transparent = false,
     required this.child,
   });
+
+  /// When true the artwork layers are skipped so a shared full-screen
+  /// background image can show through (used by the auth page).
+  final bool transparent;
 
   final double height;
   final Color start;
@@ -137,45 +143,49 @@ class CgPhotoHeader extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           // 160deg gradient.
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [start, end],
+          if (!transparent)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [start, end],
+                ),
               ),
             ),
-          ),
           // radial-gradient(circle at 85% 12%, …).
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: const Alignment(0.7, -0.76),
-                radius: 0.8,
-                colors: [CgRefColors.light.artHighlight, Colors.transparent],
-                stops: const [0, 0.45],
+          if (!transparent)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: const Alignment(0.7, -0.76),
+                  radius: 0.8,
+                  colors: [CgRefColors.light.artHighlight, Colors.transparent],
+                  stops: const [0, 0.45],
+                ),
               ),
             ),
-          ),
           // White wave silhouettes across the lower half.
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: height / 2,
-            child: CustomPaint(painter: _WavePainter()),
-          ),
+          if (!transparent)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: height / 2,
+              child: CustomPaint(painter: _WavePainter()),
+            ),
           // Readability scrim.
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Colors.transparent, CgRefColors.light.artScrim],
-                stops: const [0.35, 1],
+          if (!transparent)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, CgRefColors.light.artScrim],
+                  stops: const [0.35, 1],
+                ),
               ),
             ),
-          ),
           if (onBack != null)
             Positioned(
               left: 16,

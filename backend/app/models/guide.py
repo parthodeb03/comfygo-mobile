@@ -19,6 +19,7 @@ class Guide(Base):
     phone = Column(String)
     email = Column(String)
     location = Column(String)
+    is_available = Column(Boolean, default=True)
     is_approved = Column(Boolean, default=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())

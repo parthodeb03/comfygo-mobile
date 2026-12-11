@@ -8,7 +8,8 @@ import 'package:flutter/material.dart';
 /// that overrides the earlier palettes, so these are the colours the reference
 /// actually paints.
 @immutable
-class CgRefColors { // Phase 1 · Foundation and UI (20 Sep – 4 Oct 2026): project setup, theme, routes, widgets, mock-data screens.
+class CgRefColors {
+  // Phase 1 · Foundation and UI (20 Sep – 4 Oct 2026): project setup, theme, routes, widgets, mock-data screens.
   const CgRefColors({
     required this.bg,
     required this.surface,

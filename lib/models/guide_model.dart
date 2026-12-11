@@ -13,6 +13,7 @@ class Guide { // Phase 2 · Core Features and Data (5 Oct – 1 Nov 2026): model
   final String? phone;
   final String? email;
   final String? location;
+  final bool isAvailable;
   final bool isApproved;
   final DateTime createdAt;
 
@@ -31,6 +32,7 @@ class Guide { // Phase 2 · Core Features and Data (5 Oct – 1 Nov 2026): model
     this.phone,
     this.email,
     this.location,
+    this.isAvailable = true,
     this.isApproved = true,
     required this.createdAt,
   });
@@ -51,6 +53,7 @@ class Guide { // Phase 2 · Core Features and Data (5 Oct – 1 Nov 2026): model
       phone: json['phone'],
       email: json['email'],
       location: json['location'],
+      isAvailable: json['is_available'] ?? true,
       isApproved: json['is_approved'] ?? true,
       createdAt: DateTime.parse(json['created_at']),
     );
@@ -72,6 +75,7 @@ class Guide { // Phase 2 · Core Features and Data (5 Oct – 1 Nov 2026): model
       'phone': phone,
       'email': email,
       'location': location,
+      'is_available': isAvailable,
       'is_approved': isApproved,
       'created_at': createdAt.toIso8601String(),
     };

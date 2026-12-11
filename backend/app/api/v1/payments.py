@@ -1,10 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from typing import Optional
 import uuid
 from ...core.database import get_db
-from ...models.booking import Booking, BookingStatus
+from ...models.booking import Booking, BookingStatus, BookingType
+from ...models.guide import Guide
+from ...models.hotel import Hotel
 from ...models.payment import Payment, PaymentStatus, PaymentMethod
+from ...models.user import UserRole
 from ...schemas.payment import PaymentCreate, PaymentResponse, RefundRequest
 from ..deps import Principal, get_current_principal, require_non_admin
 
@@ -30,6 +34,66 @@ def _confirm_booking(db: Session, booking: Optional[Booking]) -> None:
         booking.status = BookingStatus.confirmed
 
 
+def _staff_owns_booking(db: Session, booking: Optional[Booking], principal: Principal) -> bool:
+    """True when the hotel manager / guide is responsible for the booking."""
+    if booking is None or principal.user is None:
+        return False
+    if booking.type == BookingType.hotel:
+        hotel = db.query(Hotel).filter(Hotel.id == booking.item_id).first()
+        return (
+            principal.user.role == UserRole.hotel_manager
+            and hotel is not None
+            and (
+                hotel.manager_id == principal.id
+                or principal.user.hotel_id == hotel.id
+            )
+        )
+    if booking.type == BookingType.guide:
+        guide = db.query(Guide).filter(Guide.id == booking.item_id).first()
+        return (
+            principal.user.role == UserRole.guide
+            and guide is not None
+            and guide.user_id == principal.id
+        )
+    return False
+
+
+def _managed_booking_ids(db: Session, principal: Principal) -> list[int]:
+    """Booking ids handled by the signed-in hotel manager or guide."""
+    if principal.user is None or principal.is_admin:
+        return []
+    if principal.user.role == UserRole.hotel_manager:
+        hotel_query = db.query(Hotel.id).filter(Hotel.manager_id == principal.id)
+        if principal.user.hotel_id is not None:
+            hotel_query = db.query(Hotel.id).filter(
+                or_(
+                    Hotel.manager_id == principal.id,
+                    Hotel.id == principal.user.hotel_id,
+                )
+            )
+        hotel_ids = [row[0] for row in hotel_query.all()]
+        if not hotel_ids:
+            return []
+        rows = db.query(Booking.id).filter(
+            Booking.type == BookingType.hotel,
+            Booking.item_id.in_(hotel_ids),
+        ).all()
+        return [row[0] for row in rows]
+    if principal.user.role == UserRole.guide:
+        guide_ids = [
+            row[0]
+            for row in db.query(Guide.id).filter(Guide.user_id == principal.id).all()
+        ]
+        if not guide_ids:
+            return []
+        rows = db.query(Booking.id).filter(
+            Booking.type == BookingType.guide,
+            Booking.item_id.in_(guide_ids),
+        ).all()
+        return [row[0] for row in rows]
+    return []
+
+
 @router.get("", response_model=dict)
 def get_payments(
     page: int = Query(1, ge=1),
@@ -45,6 +109,43 @@ def get_payments(
     total = query.count()
     payments = query.order_by(Payment.id.desc()).offset((page - 1) * limit).limit(limit).all()
 
+    return {
+        "items": [PaymentResponse.model_validate(p) for p in payments],
+        "total": total,
+        "page": page,
+        "limit": limit,
+    }
+
+
+@router.get("/managed", response_model=dict)
+def get_managed_payments(
+    page: int = Query(1, ge=1),
+    limit: int = Query(50, ge=1, le=100),
+    principal: Principal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+):
+    """Payments for bookings handled by the signed-in manager or guide."""
+    query = db.query(Payment)
+    if principal.is_admin:
+        pass
+    elif principal.user is not None and principal.user.role in (
+        UserRole.hotel_manager,
+        UserRole.guide,
+    ):
+        ids = _managed_booking_ids(db, principal)
+        if not ids:
+            return {"items": [], "total": 0, "page": page, "limit": limit}
+        query = query.filter(Payment.booking_id.in_(ids))
+    else:
+        raise HTTPException(status_code=403, detail="Staff access required")
+
+    total = query.count()
+    payments = (
+        query.order_by(Payment.id.desc())
+        .offset((page - 1) * limit)
+        .limit(limit)
+        .all()
+    )
     return {
         "items": [PaymentResponse.model_validate(p) for p in payments],
         "total": total,
@@ -132,13 +233,16 @@ def confirm_payment(
     principal: Principal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ):
-    # Confirming cash collection is an admin action
-    if not principal.is_admin:
-        raise HTTPException(status_code=403, detail="Admin access required")
-
     payment = db.query(Payment).filter(Payment.id == payment_id).first()
     if not payment:
         raise HTTPException(status_code=404, detail="Payment not found")
+
+    # Admins confirm any payment; hotel managers / guides confirm payments
+    # for the bookings they handle.
+    if not principal.is_admin:
+        booking = db.query(Booking).filter(Booking.id == payment.booking_id).first()
+        if not _staff_owns_booking(db, booking, principal):
+            raise HTTPException(status_code=403, detail="This payment is outside your bookings")
 
     payment.status = PaymentStatus.completed
     booking = db.query(Booking).filter(Booking.id == payment.booking_id).first()

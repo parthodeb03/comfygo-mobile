@@ -45,6 +45,21 @@ def get_guides(
         "limit": limit
     }
 
+@router.get("/me", response_model=GuideResponse)
+def get_my_guide_profile(
+    principal: Principal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+):
+    """The signed-in guide's own listing, for the guide dashboard."""
+    if principal.is_admin or principal.user is None or principal.user.role != UserRole.guide:
+        raise HTTPException(status_code=403, detail="Guide access required")
+
+    guide = db.query(Guide).filter(Guide.user_id == principal.id).first()
+    if not guide:
+        raise HTTPException(status_code=404, detail="Guide profile not found")
+    return GuideResponse.model_validate(guide)
+
+
 @router.get("/{guide_id}", response_model=GuideResponse)
 def get_guide(guide_id: int, db: Session = Depends(get_db)):
     guide = db.query(Guide).filter(Guide.id == guide_id).first()

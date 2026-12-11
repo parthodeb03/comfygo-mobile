@@ -10,7 +10,8 @@ import '../widgets/reference_auth_page.dart';
 import '../widgets/reference_controls.dart';
 import '../widgets/reference_theme.dart';
 
-class LoginScreen extends ConsumerStatefulWidget { // Phase 1 · Foundation and UI (20 Sep – 4 Oct 2026): project setup, theme, routes, widgets, mock-data screens.
+class LoginScreen extends ConsumerStatefulWidget {
+  // Phase 1 · Foundation and UI (20 Sep – 4 Oct 2026): project setup, theme, routes, widgets, mock-data screens.
   const LoginScreen({super.key});
 
   @override
@@ -18,8 +19,8 @@ class LoginScreen extends ConsumerStatefulWidget { // Phase 1 · Foundation and 
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final _emailController = TextEditingController(text: 'ahmed@email.com');
-  final _passwordController = TextEditingController(text: 'password123');
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
   bool _loading = false;
   String? _error;
   int _logoTaps = 0;
@@ -76,7 +77,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = CgRefColors.of(context);
     return CgAuthPage(
       title: 'Welcome back',
       onBack: () => context.go('/welcome'),
@@ -115,7 +115,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     child: Text(
                       'Forgot password?',
                       style: CgRefType.label.copyWith(
-                        color: c.primary,
+                        color: Colors.white.withValues(alpha: .88),
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -129,6 +129,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             controller: _passwordController,
             hint: 'Password',
             obscure: true,
+            showObscureToggle: true,
             textInputAction: TextInputAction.done,
             enabled: !_loading,
             autofillHints: const [AutofillHints.password],
@@ -156,13 +157,34 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             children: [
               Text(
                 'New to ComfyGo? ',
-                style: CgRefType.bodyS.copyWith(color: c.text2),
+                style: CgRefType.bodyS.copyWith(
+                  color: Colors.white.withValues(alpha: .82),
+                ),
               ),
               CgRefLink(
                 label: 'Create an account',
-                color: c.primary,
+                color: Colors.white,
                 minHeight: 28,
                 onTap: _loading ? null : () => context.go('/signup'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Icon(
+                Icons.admin_panel_settings_outlined,
+                size: 16,
+                color: Colors.white.withValues(alpha: .82),
+              ),
+              const SizedBox(width: 6),
+              CgRefLink(
+                label: 'Admin sign in',
+                color: Colors.white.withValues(alpha: .82),
+                minHeight: 28,
+                onTap: _loading ? null : () => context.push('/admin-login'),
               ),
             ],
           ),
@@ -181,7 +203,9 @@ class _RefLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text,
-      style: CgRefType.label.copyWith(color: CgRefColors.of(context).text2),
+      style: CgRefType.label.copyWith(
+        color: Colors.white.withValues(alpha: .82),
+      ),
     );
   }
 }

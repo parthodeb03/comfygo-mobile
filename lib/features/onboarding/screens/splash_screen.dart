@@ -8,11 +8,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/theme/comfy_design.dart';
 import '../../../core/widgets/comfy_ui.dart';
+import '../../../models/user_model.dart';
 import '../../../state/auth_provider.dart';
 
 /// Launch screen: waits for the auth check, then routes to
 /// intro slides (first run) → login, or straight home when signed in.
-class SplashScreen extends ConsumerStatefulWidget { // Phase 1 · Foundation and UI (20 Sep – 4 Oct 2026): project setup, theme, routes, widgets, mock-data screens.
+class SplashScreen extends ConsumerStatefulWidget {
+  // Phase 1 · Foundation and UI (20 Sep – 4 Oct 2026): project setup, theme, routes, widgets, mock-data screens.
   const SplashScreen({super.key});
 
   /// SharedPreferences key marking that the intro slides were shown once.
@@ -66,8 +68,11 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     if (!mounted || _navigated) return;
     _navigated = true;
 
-    final isAuthenticated = ref.read(authProvider).isAuthenticated;
-    if (isAuthenticated) {
+    final auth = ref.read(authProvider);
+    final isAuthenticated = auth.isAuthenticated;
+    if (isAuthenticated && auth.user?.role == UserRole.admin) {
+      context.go('/admin');
+    } else if (isAuthenticated) {
       context.go('/');
     } else if (introSeen) {
       context.go('/welcome');

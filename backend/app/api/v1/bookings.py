@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from typing import Optional
 from datetime import datetime
@@ -162,6 +163,62 @@ def get_bookings(
     }
 
 
+@router.get("/managed", response_model=dict)
+def get_managed_bookings(
+    status: Optional[str] = None,
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=100),
+    principal: Principal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+):
+    """Bookings that belong to the signed-in hotel manager or guide."""
+    if principal.is_admin:
+        query = db.query(Booking)
+    elif principal.user is not None and principal.user.role == UserRole.hotel_manager:
+        hotel_query = db.query(Hotel.id).filter(Hotel.manager_id == principal.id)
+        if principal.user.hotel_id is not None:
+            hotel_query = db.query(Hotel.id).filter(
+                or_(
+                    Hotel.manager_id == principal.id,
+                    Hotel.id == principal.user.hotel_id,
+                )
+            )
+        hotel_ids = [row[0] for row in hotel_query.all()]
+        query = db.query(Booking).filter(
+            Booking.type == BookingType.hotel,
+            Booking.item_id.in_(hotel_ids),
+        )
+    elif principal.user is not None and principal.user.role == UserRole.guide:
+        guide_ids = [
+            row[0]
+            for row in db.query(Guide.id).filter(Guide.user_id == principal.id).all()
+        ]
+        query = db.query(Booking).filter(
+            Booking.type == BookingType.guide,
+            Booking.item_id.in_(guide_ids),
+        )
+    else:
+        raise HTTPException(status_code=403, detail="Staff access required")
+
+    if status:
+        query = query.filter(Booking.status == status)
+
+    total = query.count()
+    bookings = (
+        query.order_by(Booking.id.desc())
+        .offset((page - 1) * limit)
+        .limit(limit)
+        .all()
+    )
+
+    return {
+        "items": [BookingResponse.model_validate(b) for b in bookings],
+        "total": total,
+        "page": page,
+        "limit": limit,
+    }
+
+
 @router.get("/{booking_id}", response_model=BookingResponse)
 def get_booking(
     booking_id: int,
@@ -284,7 +341,11 @@ def update_booking_status(
     if not principal.is_admin and principal.user is not None:
         item = _get_item(db, booking.type, booking.item_id)
         if principal.user.role == UserRole.hotel_manager:
-            if booking.type != BookingType.hotel or item is None or item.manager_id != principal.id:
+            owns_hotel = item is not None and (
+                item.manager_id == principal.id
+                or principal.user.hotel_id == item.id
+            )
+            if booking.type != BookingType.hotel or not owns_hotel:
                 raise HTTPException(status_code=403, detail="This booking is outside your hotel listings")
         elif principal.user.role == UserRole.guide:
             if booking.type != BookingType.guide or item is None or item.user_id != principal.id:

@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from typing import Optional
 from ...core.database import get_db
@@ -17,7 +18,7 @@ def _can_manage(hotel: Hotel, principal: Principal) -> bool:
     return (
         principal.user is not None
         and principal.user.role == UserRole.hotel_manager
-        and hotel.manager_id == principal.id
+        and (hotel.manager_id == principal.id or principal.user.hotel_id == hotel.id)
     )
 
 
@@ -51,6 +52,34 @@ def get_hotels(
         "page": page,
         "limit": limit
     }
+
+@router.get("/mine", response_model=dict)
+def get_my_hotels(
+    principal: Principal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+):
+    """Listings the signed-in hotel manager is responsible for."""
+    if principal.is_admin:
+        hotels = db.query(Hotel).all()
+    else:
+        if principal.user is None or principal.user.role != UserRole.hotel_manager:
+            raise HTTPException(status_code=403, detail="Hotel manager access required")
+        query = db.query(Hotel).filter(Hotel.manager_id == principal.id)
+        # A manager registered against a specific hotel also sees that one
+        if principal.user.hotel_id is not None:
+            query = db.query(Hotel).filter(
+                or_(
+                    Hotel.manager_id == principal.id,
+                    Hotel.id == principal.user.hotel_id,
+                )
+            )
+        hotels = query.order_by(Hotel.name).all()
+
+    return {
+        "items": [HotelResponse.model_validate(h) for h in hotels],
+        "total": len(hotels),
+    }
+
 
 @router.get("/{hotel_id}", response_model=HotelResponse)
 def get_hotel(hotel_id: int, db: Session = Depends(get_db)):

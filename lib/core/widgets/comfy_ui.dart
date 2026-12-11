@@ -21,9 +21,12 @@ const String kCgBackdropAsset = 'assets/images/background image.jfif'; // Phase 
 /// Widget tests render the same composition as a static frame (see
 /// [_motionEnabled]) so `pumpAndSettle` still terminates.
 class CgBackground extends StatefulWidget {
-  const CgBackground({super.key, required this.child, this.gradient});
+  const CgBackground({super.key, required this.child, this.gradient, this.asset});
 
   final Widget child;
+
+  /// Optional backdrop photo override (defaults to [kCgBackdropAsset]).
+  final String? asset;
 
   /// Optional overlay gradient (e.g. the sage auth wash). When null, the
   /// theme's background gradient tints the photo.
@@ -91,7 +94,7 @@ class _CgBackgroundState extends State<CgBackground>
               return Transform.scale(
                 scale: 1.06 + 0.06 * t,
                 child: Image.asset(
-                  kCgBackdropAsset,
+                  widget.asset ?? kCgBackdropAsset,
                   fit: BoxFit.cover,
                   cacheWidth: 1080,
                   errorBuilder: (_, _, _) => const SizedBox.shrink(),

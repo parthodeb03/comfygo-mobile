@@ -25,6 +25,9 @@ import '../../features/payments/screens/payment_screen.dart';
 import '../../features/packages/screens/packages_screen.dart';
 import '../../features/admin/screens/admin_panel_screen.dart';
 import '../../features/admin/screens/admin_login_screen.dart';
+import '../../features/dashboards/screens/hotel_manager_dashboard_screen.dart';
+import '../../features/dashboards/screens/guide_dashboard_screen.dart';
+import '../../features/dashboards/screens/guide_settings_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
 import '../../features/profile/screens/edit_profile_screen.dart';
 import '../../features/profile/screens/help_support_screen.dart';
@@ -33,6 +36,7 @@ import '../../features/profile/screens/static_page_screen.dart';
 import '../../features/spots/screens/spots_screen.dart';
 import '../../features/spots/screens/spot_detail_screen.dart';
 import '../../core/widgets/navigation_shell.dart';
+import '../../models/user_model.dart';
 import '../../state/auth_provider.dart';
 
 /// Global navigator key for GoRouter
@@ -261,6 +265,23 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ),
       ),
 
+      // Role dashboards (hotel manager / guide)
+      GoRoute(
+        path: '/hotel-dashboard',
+        pageBuilder: (context, state) =>
+            _fadeSlide(state, const HotelManagerDashboardScreen()),
+      ),
+      GoRoute(
+        path: '/guide-dashboard',
+        pageBuilder: (context, state) =>
+            _fadeSlide(state, const GuideDashboardScreen()),
+      ),
+      GoRoute(
+        path: '/guide-dashboard/settings',
+        pageBuilder: (context, state) =>
+            _fadeSlide(state, const GuideSettingsScreen()),
+      ),
+
       // Admin Routes
       GoRoute(
         path: '/admin-login',
@@ -309,7 +330,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return '/login';
       }
 
-      // Authenticated and on login page → go to home
+      final isAdmin = authState.user?.role == UserRole.admin;
+
+      // Admins land on the panel, never the tourist shell.
+      if (isAdmin && !isAdminRoute && !isAdminLoginRoute) {
+        return '/admin';
+      }
+
+      // Authenticated and on login page → go to home (admins handled above)
       if (isAuth && isLoginRoute) {
         return '/';
       }
@@ -327,6 +355,33 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       // Admin access check
       if (isAdminRoute && authState.user?.role.name != 'admin') {
+        return '/';
+      }
+
+      // Hotel managers and guides work only inside their own dashboard —
+      // the tourist tab shell is not their app. Compare the enum values: the
+      // hotel-manager enum's name is `hotelManager`, not the API's
+      // `hotel_manager`, so string comparisons silently never match.
+      final role = authState.user?.role;
+      final isHotelDashboard = location.startsWith('/hotel-dashboard');
+      final isGuideDashboard = location.startsWith('/guide-dashboard');
+      // Staff roles may still edit their own account details.
+      final isStaffAccountSettings = location == '/profile/edit';
+
+      if (role == UserRole.hotelManager &&
+          !isHotelDashboard &&
+          !isStaffAccountSettings) {
+        return '/hotel-dashboard';
+      }
+      if (role == UserRole.guide &&
+          !isGuideDashboard &&
+          !isStaffAccountSettings) {
+        return '/guide-dashboard';
+      }
+      if (role != UserRole.hotelManager && isHotelDashboard) {
+        return '/';
+      }
+      if (role != UserRole.guide && isGuideDashboard) {
         return '/';
       }
 

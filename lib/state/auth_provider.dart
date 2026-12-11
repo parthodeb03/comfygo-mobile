@@ -117,6 +117,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
     String? specialization,
     int? experience,
     double? dailyRate,
+    int? hotelId,
+    String? division,
+    String? district,
   }) async {
     state = state.copyWith(isLoading: true, clearError: true);
 
@@ -134,6 +137,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
         specialization: specialization,
         experience: experience,
         dailyRate: dailyRate,
+        hotelId: hotelId,
+        division: division,
+        district: district,
       );
 
       if (result.isSuccess) {

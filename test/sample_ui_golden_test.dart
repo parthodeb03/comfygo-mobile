@@ -16,7 +16,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-final _destination = Destination( // Phase 3 · Testing and Finalization (2 Nov – 22 Nov 2026): tests, defect fixes, accessibility, docs, release build.
+final _destination = Destination(
+  // Phase 3 · Testing and Finalization (2 Nov – 22 Nov 2026): tests, defect fixes, accessibility, docs, release build.
   id: 7,
   name: 'Sylhet',
   description: 'Tea gardens, waterfalls, and river valleys.',
@@ -154,7 +155,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Want To Go?'), findsOneWidget);
     expect(find.text('Category'), findsOneWidget);
-    expect(find.text('Sreemangal'), findsNWidgets(2));
+    // Mosaic tiles are image-only: Sreemangal's name is in its semantics
+    // label ("Sreemangal, Sylhet"), shown once in the 2x2 lead tile.
+    expect(find.bySemanticsLabel('Sreemangal, Sylhet'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await expectLater(
       find.byType(HomeScreen),
@@ -185,10 +188,7 @@ void main() {
     await _precacheSampleAssets(tester);
     await tester.pumpAndSettle();
     expect(find.text('Sylhet'), findsOneWidget);
-    expect(
-      find.text('Sylhet Division · Sylhet, Bangladesh'),
-      findsOneWidget,
-    );
+    expect(find.text('Sylhet Division · Sylhet, Bangladesh'), findsOneWidget);
     expect(find.text('Tea Garden Tour'), findsOneWidget);
     expect(find.text('per pax'), findsNWidgets(2));
     expect(tester.takeException(), isNull);

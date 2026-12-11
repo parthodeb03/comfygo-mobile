@@ -1,4 +1,6 @@
 // Reference controls (input, pill button, chip, sheet) for the auth screens.
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/widgets/comfy_ui.dart';
@@ -6,7 +8,8 @@ import 'reference_theme.dart';
 
 /// Text field matching the reference `.in` class: 56dp tall, 16dp radius,
 /// 1px outline that becomes a 2px primary focus ring.
-class CgRefField extends StatefulWidget { // Phase 1 · Foundation and UI (20 Sep – 4 Oct 2026): project setup, theme, routes, widgets, mock-data screens.
+class CgRefField extends StatefulWidget {
+  // Phase 1 · Foundation and UI (20 Sep – 4 Oct 2026): project setup, theme, routes, widgets, mock-data screens.
   const CgRefField({
     super.key,
     required this.controller,
@@ -19,11 +22,15 @@ class CgRefField extends StatefulWidget { // Phase 1 · Foundation and UI (20 Se
     this.autofillHints,
     this.onSubmitted,
     this.onChanged,
+    this.showObscureToggle = false,
   });
 
   final TextEditingController controller;
   final String hint;
   final bool obscure;
+
+  /// Shows an eye button that reveals / hides an obscured password.
+  final bool showObscureToggle;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final bool enabled;
@@ -39,6 +46,7 @@ class CgRefField extends StatefulWidget { // Phase 1 · Foundation and UI (20 Se
 class _CgRefFieldState extends State<CgRefField> {
   late final FocusNode _focusNode = FocusNode()..addListener(_onFocus);
   bool _focused = false;
+  late bool _obscured = widget.obscure;
 
   void _onFocus() {
     if (_focused != _focusNode.hasFocus) {
@@ -56,41 +64,80 @@ class _CgRefFieldState extends State<CgRefField> {
 
   @override
   Widget build(BuildContext context) {
-    final c = CgRefColors.of(context);
     final borderColor = widget.error
         ? CgRefColors.danger
         : _focused
-        ? c.primary
-        : c.outline;
+        ? Colors.white
+        : Colors.white.withValues(alpha: .55);
+    // True frosted glass over the backdrop photo: mostly transparent dark
+    // tint + strong blur, so the photo shows through the field instead of
+    // a solid grey block.
+    final fill = const Color(0xFF0F2B20)
+        .withValues(alpha: widget.enabled ? .28 : .18);
 
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 150),
-      constraints: const BoxConstraints(minHeight: 56),
-      alignment: Alignment.centerLeft,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(CgRefRadii.input),
-        border: Border.all(
-          color: borderColor,
-          width: _focused || widget.error ? 2 : 1,
-        ),
-      ),
-      child: TextField(
-        controller: widget.controller,
-        focusNode: _focusNode,
-        enabled: widget.enabled,
-        obscureText: widget.obscure,
-        keyboardType: widget.keyboardType,
-        textInputAction: widget.textInputAction,
-        autofillHints: widget.autofillHints,
-        onSubmitted: widget.onSubmitted,
-        onChanged: widget.onChanged,
-        cursorColor: c.primary,
-        style: CgRefType.body.copyWith(color: c.text),
-        decoration: InputDecoration.collapsed(
-          hintText: widget.hint,
-          hintStyle: CgRefType.body.copyWith(color: c.text2),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(CgRefRadii.input),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          constraints: const BoxConstraints(minHeight: 56),
+          alignment: Alignment.centerLeft,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: fill,
+            borderRadius: BorderRadius.circular(CgRefRadii.input),
+            border: Border.all(
+              color: borderColor,
+              width: _focused || widget.error ? 2 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: widget.controller,
+                  focusNode: _focusNode,
+                  enabled: widget.enabled,
+                  obscureText: widget.obscure && _obscured,
+                  keyboardType: widget.keyboardType,
+                  textInputAction: widget.textInputAction,
+                  autofillHints: widget.autofillHints,
+                  onSubmitted: widget.onSubmitted,
+                  onChanged: widget.onChanged,
+                  cursorColor: Colors.white,
+                  style: CgRefType.body.copyWith(color: Colors.white),
+                  decoration: InputDecoration.collapsed(
+                    hintText: widget.hint,
+                    hintStyle: CgRefType.body.copyWith(
+                      color: Colors.white.withValues(alpha: .62),
+                    ),
+                  ),
+                ),
+              ),
+              if (widget.obscure && widget.showObscureToggle)
+                IconButton(
+                  key: const Key('password-visibility-toggle'),
+                  onPressed: widget.enabled
+                      ? () => setState(() => _obscured = !_obscured)
+                      : null,
+                  tooltip: _obscured ? 'Show password' : 'Hide password',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 32,
+                    minHeight: 32,
+                  ),
+                  icon: Icon(
+                    _obscured
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    size: 20,
+                    color: Colors.white.withValues(alpha: .85),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -119,8 +166,7 @@ class CgRefButton extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final String? semanticLabel;
 
-  /// Overrides the orange call-to-action gradient (the landing page uses the
-  /// green palette).
+  /// Frosted glass pill so the CTA reads on the photo backdrop.
   final Gradient? gradient;
 
   @override
@@ -153,6 +199,14 @@ class CgRefButton extends StatelessWidget {
           decoration: BoxDecoration(
             gradient: gradient ?? c.gMain,
             borderRadius: BorderRadius.circular(CgRefRadii.pill),
+            border: Border.all(color: Colors.white.withValues(alpha: .35)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: .35),
+                blurRadius: 18,
+                offset: const Offset(0, 8),
+              ),
+            ],
           ),
           // `widthFactor` keeps the pill at its intrinsic width when it sits
           // in a loose row/wrap; `expand` handles the full-width case.
@@ -195,10 +249,12 @@ class CgRefChip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 18),
           decoration: BoxDecoration(
             gradient: selected ? c.gMain : null,
-            color: selected ? null : c.surface,
+            color: selected ? null : Colors.white.withValues(alpha: .16),
             borderRadius: BorderRadius.circular(CgRefRadii.pill),
             border: Border.all(
-              color: selected ? Colors.transparent : c.outline,
+              color: selected
+                  ? Colors.transparent
+                  : Colors.white.withValues(alpha: .45),
             ),
           ),
           child: Center(
@@ -209,7 +265,7 @@ class CgRefChip extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: CgRefType.chip.copyWith(
-                color: selected ? c.onPrimary : c.text,
+                color: selected ? c.onPrimary : Colors.white,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
               ),
             ),
@@ -221,15 +277,21 @@ class CgRefChip extends StatelessWidget {
 }
 
 /// White form sheet with the reference 28dp top corners and `--sh2` shadow.
+/// (Kept for non-photo pages; auth no longer uses it — see [CgAuthPage].)
 class CgRefSheet extends StatelessWidget {
   const CgRefSheet({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.fromLTRB(24, 28, 24, 32),
+    this.color,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
+
+  /// Defaults to the theme surface; the auth page uses a slightly translucent
+  /// surface so the background photo shows through the whole form.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -238,7 +300,7 @@ class CgRefSheet extends StatelessWidget {
       width: double.infinity,
       padding: padding,
       decoration: BoxDecoration(
-        color: c.surface,
+        color: color ?? c.surface,
         borderRadius: const BorderRadius.vertical(
           top: Radius.circular(CgRefRadii.sheet),
         ),
@@ -266,7 +328,6 @@ class CgRefLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = CgRefColors.of(context);
     return Semantics(
       button: true,
       label: label,
@@ -281,7 +342,7 @@ class CgRefLink extends StatelessWidget {
               label,
               style: CgRefType.bodyS.copyWith(
                 fontWeight: FontWeight.w700,
-                color: color ?? c.text,
+                color: color ?? Colors.white,
               ),
             ),
           ),
@@ -305,14 +366,14 @@ class CgRefError extends StatelessWidget {
         const Icon(
           Icons.error_outline_rounded,
           size: 16,
-          color: CgRefColors.danger,
+          color: Color(0xFFFF8A7A),
         ),
         const SizedBox(width: 6),
         Expanded(
           child: Text(
             message,
             style: CgRefType.label.copyWith(
-              color: CgRefColors.danger,
+              color: const Color(0xFFFFB3A7),
               height: 1.4,
             ),
           ),
